@@ -217,7 +217,7 @@ is the exact change, so the prose only has to say what and why.
   `sc_id`. Keep the header as `{% comment %}`, not `<!-- -->`: it quotes a
   `render` line that Liquid would still run inside an HTML comment.
 
-### 2026-11-30  (this commit)  Match the social consent checkbox to the product form's width and type
+### 2026-11-30  cdebc1f  Match the social consent checkbox to the product form's width and type
 
 - Snippets: social-consent.liquid
 - Blocks: none exist (see the entry above)
