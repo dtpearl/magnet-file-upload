@@ -165,6 +165,23 @@ snippets are live:**
 | [photo-upload.liquid](theme/snippets/photo-upload.liquid) | 2026-11-20.2 |
 | [photo-upload-replacement.liquid](theme/snippets/photo-upload-replacement.liquid) | 2026-09-14.1 |
 | [cart-quantity-control.liquid](theme/snippets/cart-quantity-control.liquid) | 2026-11-18.1 |
+| [social-consent.liquid](theme/snippets/social-consent.liquid) | 2026-11-30.1 |
+
+`social-consent` is standalone and newer than the port, so it has no
+`custom-liquid/` counterpart and no PORTING-LOG entries. It is the optional
+"feature my magnets on social media" checkbox above Add to Cart; ticking it
+puts `Social media consent: Yes` on the order. It is live on the theme, called
+from the theme's own `snippets/buy-buttons.liquid` (not kept here), directly
+above `<div class="product-form__buttons">`:
+
+```liquid
+{%- if request.page_type == 'product' -%}
+  {%- render 'social-consent', section_id: section_id -%}
+{%- endif -%}
+```
+
+Re-add those lines if the theme is ever replaced or updated, or the checkbox
+disappears without any error.
 
 To see what changed between versions, use `git log <file>` on any individual
 snippet.

@@ -1,0 +1,141 @@
+{% comment %}
+  Social Consent
+  Version: 2026-11-30.1
+  Product page: an optional, unticked opt-in letting the customer agree to
+  their magnets being featured in luxmagnetco's social content, finished and
+  behind-the-scenes (printing, cutting, packing). An info button next to the
+  label opens a tooltip explaining what they are agreeing to; it opens on
+  hover, keyboard focus and tap, and closes on Escape or a tap elsewhere.
+
+  Ticked:   line item property "Social media consent: Yes" reaches the cart
+            and the order.
+  Unticked: nothing is sent. An order with no such line means no consent.
+
+  Must render INSIDE the product form, or the checkbox is not submitted.
+  Installed in snippets/buy-buttons.liquid, directly above
+  <div class="product-form__buttons">:
+
+    {%- if request.page_type == 'product' -%}
+      {%- render 'social-consent', section_id: section_id -%}
+    {%- endif -%}
+
+  section_id is passed in because {% render %} has an isolated scope; it keeps
+  the checkbox and tooltip ids unique per section. The page_type guard keeps it
+  off featured-product sections and quick-add. Standalone - no dependency on
+  photo-upload-core or photo-upload-styles. Uses the theme's icon-info snippet.
+
+  This header is a Liquid comment, not <!-- -->, unlike the other snippets:
+  Liquid still runs inside HTML comments, so the render line above would make
+  the snippet render itself.
+{% endcomment %}
+{%- assign sc_id = 'SocialConsent-' | append: section_id -%}
+<div class="social-consent">
+  <input
+    type="checkbox"
+    id="{{ sc_id }}"
+    class="social-consent__checkbox"
+    name="properties[Social media consent]"
+    value="Yes"
+  >
+  <label for="{{ sc_id }}" class="social-consent__label">
+    Yes, you can feature my magnets on your social media, including behind-the-scenes content of them being made.
+  </label>
+  <span class="social-consent__tip">
+    <button
+      type="button"
+      class="social-consent__tip-button"
+      aria-label="What am I agreeing to?"
+      aria-describedby="{{ sc_id }}-tip"
+      aria-expanded="false"
+    >
+      {%- render 'icon-info' -%}
+    </button>
+    <span role="tooltip" id="{{ sc_id }}-tip" class="social-consent__tip-text">
+      We love showing how we make our magnets! If you tick this box, we may photograph or film your order while we make it (printing, cutting and packing) and once it's finished, and post it on our social media channels. The photos you've uploaded may be visible in this content. We won't share your name or any personal details. This is completely optional and won't affect your order. Changed your mind? Email us at {{ shop.email }} and we'll stop using it.
+    </span>
+  </span>
+</div>
+
+<style>
+  .social-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    margin: 0 0 1.5rem;
+    font-size: 1.4rem;
+    line-height: 1.5;
+  }
+  .social-consent__checkbox {
+    flex: 0 0 auto;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin: 0.2rem 0 0;
+    accent-color: rgb(var(--color-foreground));
+    cursor: pointer;
+  }
+  .social-consent__label { cursor: pointer; }
+  .social-consent__tip { position: relative; flex: 0 0 auto; }
+  .social-consent__tip-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.4rem;
+    min-height: 2.4rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: rgb(var(--color-foreground));
+    cursor: pointer;
+  }
+  .social-consent__tip-button svg { width: 1.6rem; height: 1.6rem; }
+  .social-consent__tip-text {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.6rem);
+    z-index: 5;
+    width: min(28rem, 80vw);
+    padding: 1rem 1.2rem;
+    border-radius: 0.6rem;
+    background: rgb(var(--color-foreground));
+    color: rgb(var(--color-background));
+    font-size: 1.3rem;
+    line-height: 1.45;
+    box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.15);
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .social-consent__tip:hover .social-consent__tip-text,
+  .social-consent__tip-button:focus-visible + .social-consent__tip-text,
+  .social-consent__tip.is-open .social-consent__tip-text {
+    visibility: visible;
+    opacity: 1;
+  }
+</style>
+
+<script>
+  (function () {
+    if (window.__socialConsentInit) return;
+    window.__socialConsentInit = true;
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest('.social-consent__tip-button');
+      document.querySelectorAll('.social-consent__tip.is-open').forEach(function (tip) {
+        if (!btn || tip !== btn.parentElement) {
+          tip.classList.remove('is-open');
+          tip.querySelector('.social-consent__tip-button').setAttribute('aria-expanded', 'false');
+        }
+      });
+      if (btn) {
+        var open = btn.parentElement.classList.toggle('is-open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('.social-consent__tip.is-open').forEach(function (tip) {
+        tip.classList.remove('is-open');
+        tip.querySelector('.social-consent__tip-button').setAttribute('aria-expanded', 'false');
+      });
+    });
+  })();
+</script>
