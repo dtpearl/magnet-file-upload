@@ -241,3 +241,23 @@ is the exact change, so the prose only has to say what and why.
   this file, header included.
 - Porting notes: none beyond the entry above. The CSS is self-contained in
   the snippet's own `<style>`.
+
+### 2026-11-30  (this commit)  Shorten the social consent checkbox label
+
+- Snippets: social-consent.liquid
+- Blocks: none exist (see the first social-consent entry)
+- What changed: the label was "Yes, you can feature my magnets on your social
+  media, including behind-the-scenes content of them being made." It is now
+  "I'm happy for my order to be featured on your social media." The shorter
+  text reads at a glance next to the checkbox. The tooltip is unchanged and
+  still carries the full detail: filming while printing, cutting and packing
+  as well as finished, uploaded photos visible, no name or personal details,
+  and how to withdraw. Agreement still means ticking the box after reading the
+  label, with the detail one tap away, so the label must not promise less than
+  the tooltip. It is worded as the whole order, which covers both. The
+  property stays `Social media consent: Yes`, so earlier orders and new ones
+  read the same in the admin.
+- Deployed: pushed alone to the live theme with the same `shopify theme push
+  --only snippets/social-consent.liquid --nodelete --allow-live` command;
+  live matches this file.
+- Porting notes: none. The change is one line of label text.
