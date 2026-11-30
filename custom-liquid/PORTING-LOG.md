@@ -242,7 +242,7 @@ is the exact change, so the prose only has to say what and why.
 - Porting notes: none beyond the entry above. The CSS is self-contained in
   the snippet's own `<style>`.
 
-### 2026-11-30  (this commit)  Shorten the social consent checkbox label
+### 2026-11-30  1375ed1  Shorten the social consent checkbox label
 
 - Snippets: social-consent.liquid
 - Blocks: none exist (see the first social-consent entry)
