@@ -168,7 +168,8 @@ snippets are live:**
 | [social-consent.liquid](theme/snippets/social-consent.liquid) | 2026-11-30.1 |
 
 `social-consent` is standalone and newer than the port, so it has no
-`custom-liquid/` counterpart and no PORTING-LOG entries. It is the optional
+`custom-liquid/` counterpart. Its [PORTING-LOG](custom-liquid/PORTING-LOG.md)
+entry records how it was deployed and how to rebuild it as a block. It is the optional
 "feature my magnets on social media" checkbox above Add to Cart; ticking it
 puts `Social media consent: Yes` on the order. It is live on the theme, called
 from the theme's own `snippets/buy-buttons.liquid` (not kept here), directly

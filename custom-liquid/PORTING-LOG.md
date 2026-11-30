@@ -38,6 +38,7 @@ Rendered means `{{ product.id }}` shows up as the fixture id (`square-test`,
 | `photo-upload.liquid` (cart button control, bottom of file) | `cart-button-control.html` |
 | `photo-upload-replacement.liquid` | `photo-upload-replacement.html` |
 | `cart-quantity-control.liquid` | `cart-quantity-control.html` |
+| `social-consent.liquid` | none: written after parity, it has no block. Its entry below says how to build one |
 
 Two things only the blocks have: the 50 KB ceiling on a Custom Liquid setting
 value, and a copy of the shared CSS in `test.html`. A change that fits a snippet
@@ -177,3 +178,41 @@ is the exact change, so the prose only has to say what and why.
 - Porting notes: the markup is the same two spans in all four shape blocks.
   The CSS is one new rule after `.upload-btn:hover` and three in the existing
   768px block.
+
+### 2026-11-30  172b233  Add the social media consent checkbox snippet
+
+- Snippets: social-consent.liquid (new)
+- Blocks: none exist. See porting notes to create one.
+- What changed: an optional, unticked checkbox above Add to Cart on every
+  product page: "Yes, you can feature my magnets on your social media,
+  including behind-the-scenes content of them being made." Ticked, it submits
+  the line item property `Social media consent: Yes`, which reaches the cart
+  and the order; unticked, nothing is sent, so no such line on an order means
+  no consent. An info button opens a tooltip (hover, focus or tap; Escape or a
+  tap elsewhere closes it) saying the order may be filmed while printed, cut
+  and packed and once finished, that uploaded photos may be visible, that no
+  name or personal details are shared, and how to withdraw (the `shop.email`
+  address). The snippet carries its own CSS and JS and depends only on the
+  theme's `icon-info` snippet.
+- Where it runs: not from a Custom Liquid block. The theme's own
+  `snippets/buy-buttons.liquid` (not kept in this repo) renders it inside the
+  product form, directly above `<div class="product-form__buttons">`, behind
+  `request.page_type == 'product'`, passing `section_id`. Both product
+  templates (default and `bulk-order`) use that snippet, so all four products
+  got it. The exact lines are in the README and the snippet's header. Deployed
+  to the live theme (nostalgic-neutal-1-0, #135466418259) on 2026-11-30 by
+  pushing only those two files with Shopify CLI:
+  `shopify theme push --theme 135466418259 --only snippets/social-consent.liquid
+  --only snippets/buy-buttons.liquid --nodelete --allow-live`. The normal theme
+  publish refused because the stored copy's 21 `locales/*.schema.json` files
+  differ from live's, and `--only` leaves those alone. The live
+  `buy-buttons.liquid` is the theme's original plus those three lines. The
+  live `social-consent.liquid` matches this repo apart from its header
+  comment.
+- Porting notes: to rebuild it as a Custom Liquid block, paste the snippet
+  body into a Custom Liquid block placed just above the Buy buttons block, in
+  both product templates. A Custom Liquid block sits outside the product form,
+  so add `form="product-form-{{ section.id }}"` to the checkbox, or it will
+  never be submitted. Replace `section_id` with `section.id` when building
+  `sc_id`. Keep the header as `{% comment %}`, not `<!-- -->`: it quotes a
+  `render` line that Liquid would still run inside an HTML comment.
