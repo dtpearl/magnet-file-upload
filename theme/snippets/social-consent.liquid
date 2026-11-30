@@ -1,6 +1,6 @@
 {% comment %}
   Social Consent
-  Version: 2026-11-30.1
+  Version: 2026-11-30.2
   Product page: an optional, unticked opt-in letting the customer agree to
   their magnets being featured in luxmagnetco's social content, finished and
   behind-the-scenes (printing, cutting, packing). An info button next to the
@@ -57,12 +57,18 @@
 </div>
 
 <style>
+  /* Width and type follow the rest of the product form: 440px is the
+     max-width of the theme's form inputs and buttons (44rem at 10px root) and
+     of photo-upload's button and note, and the text steps from 14px to 18px at
+     769px like the photo-set note directly above it (photo-upload-styles'
+     desktop type scale). */
   .social-consent {
     display: flex;
     align-items: flex-start;
     gap: 0.8rem;
+    max-width: 440px;
     margin: 0 0 1.5rem;
-    font-size: 1.4rem;
+    font-size: 14px;
     line-height: 1.5;
   }
   .social-consent__checkbox {
@@ -110,6 +116,19 @@
   .social-consent__tip.is-open .social-consent__tip-text {
     visibility: visible;
     opacity: 1;
+  }
+  @media (min-width: 769px) {
+    .social-consent {
+      font-size: 18px;
+    }
+    /* Re-centre the 18px box and the 24px info button on the taller 27px
+       first line. */
+    .social-consent__checkbox {
+      margin-top: 0.45rem;
+    }
+    .social-consent__tip-button {
+      margin-top: 0.15rem;
+    }
   }
 </style>
 

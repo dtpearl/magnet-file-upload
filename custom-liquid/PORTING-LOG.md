@@ -216,3 +216,28 @@ is the exact change, so the prose only has to say what and why.
   never be submitted. Replace `section_id` with `section.id` when building
   `sc_id`. Keep the header as `{% comment %}`, not `<!-- -->`: it quotes a
   `render` line that Liquid would still run inside an HTML comment.
+
+### 2026-11-30  (this commit)  Match the social consent checkbox to the product form's width and type
+
+- Snippets: social-consent.liquid
+- Blocks: none exist (see the entry above)
+- What changed: `.social-consent` gets `max-width: 440px`, the width of
+  everything else in the product form: the theme's `.product-form__input`,
+  `.product-form__buttons` and `.recipient-form` (44rem, and 1rem is 10px at
+  this theme's 100% body scale), plus photo-upload's `.select-photos-button`
+  and `.pack-status`. Its text was a fixed 1.4rem (14px). It is now 14px, and
+  18px from 769px up, following photo-upload-styles' desktop type scale and
+  matching the `.pack-status-note` box directly above it. At 18px the checkbox
+  gets a 0.45rem top margin and the info button 0.15rem, to sit on the taller
+  first line. The tooltip text stays 1.3rem.
+- Checked and not applied: the theme's body text (15px, 16px from 750px)
+  applies to description copy, not the form callouts. The `.product--no-media`
+  centring only applies to products without media, and all four have media.
+  `.recipient-form` has a 2.5rem bottom margin, but the theme only renders it
+  for gift cards, so the checkbox keeps its 1.5rem gap above Add to Cart.
+- Deployed: pushed alone to the live theme with
+  `shopify theme push --path theme --theme 135466418259 --only
+  snippets/social-consent.liquid --nodelete --allow-live`, so live now matches
+  this file, header included.
+- Porting notes: none beyond the entry above. The CSS is self-contained in
+  the snippet's own `<style>`.
