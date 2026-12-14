@@ -262,7 +262,7 @@ is the exact change, so the prose only has to say what and why.
   live matches this file.
 - Porting notes: none. The change is one line of label text.
 
-### 2026-12-15  (this commit)  Catch drops anywhere in the modal and say what happened
+### 2026-12-15  4bf1aac  Catch drops anywhere in the modal and say what happened
 
 - Snippets: photo-upload-core.liquid, photo-upload.liquid, photo-upload-styles.liquid
 - Blocks: photo-upload-core.html, all four shape blocks, photo-upload-styles.html
