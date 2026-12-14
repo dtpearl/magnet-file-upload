@@ -1,6 +1,6 @@
 <!--
   Photo Upload Styles
-  Version: 2026-11-20.3
+  Version: 2026-12-15.1
   Every CSS rule in the project: the upload modals and cropper, the
   replacement page, and the cart button states. Rendered by photo-upload and
   photo-upload-replacement, which pull it in themselves - there is no paste
@@ -231,8 +231,17 @@
   .upload-area:hover {
     cursor: grab;
   }
-  .upload-area.dragover {
+  /* A file is being dragged over the modal and there is room for it. The
+     zone tints and the content box gets a dashed frame, so "drop anywhere
+     here" is visible even when the zone is one strip above the grid. Set
+     by photo-upload-core; never set once the pack is full. */
+  .select-photos-modal.drag-active .upload-area {
     background-color: #e5e7eb;
+  }
+  .select-photos-modal.drag-active .modal-content {
+    outline: 2px dashed #95887a;
+    outline-offset: -8px;
+    border-radius: 12px;
   }
   .upload-text {
     text-align: center;
@@ -284,17 +293,26 @@
     font-size: 16px;
     margin: 0;
   }
+  /* Error callout: too many photos, a file that would not load, an upload
+     that failed. Plain red text on the cream background read as a footnote
+     and was missed when a drop over the limit changed nothing else on
+     screen, so it is boxed. role="alert" on the element announces it. */
   .upload-status {
-    color: #a33;
+    color: #8a2626;
+    background-color: #fbeeea;
+    border: 1px solid #d9a9a0;
+    border-radius: 8px;
     padding: 14px 16px;
     margin: 20px 0;
     line-height: 1.5;
+    width: 100%;
     max-width: 480px;
     text-align: center;
   }
   .upload-status:empty {
     padding: 0;
     margin: 0;
+    border: 0;
   }
   .upload-btn {
     background-color: #95887a;
@@ -778,7 +796,8 @@
     .progress-text,
     .upload-complete p,
     .upload-confirm-text,
-    .processing-text {
+    .processing-text,
+    .upload-status {
       font-size: 18px;
     }
     .modal-title {

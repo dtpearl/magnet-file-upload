@@ -1,6 +1,6 @@
 {% comment %}
   Photo Upload - product page
-  Version: 2026-11-20.2
+  Version: 2026-12-15.1
 
   The single line both product templates need:
 
@@ -213,7 +213,7 @@
         <span class="upload-btn-wide">Upload from camera roll or PC</span>
         <span class="upload-btn-narrow">Upload from camera roll</span>
       </button>
-      <div id="upload-status-{{ product.id }}" class="upload-status"></div>
+      <div id="upload-status-{{ product.id }}" class="upload-status" role="alert"></div>
       <div id="file-count-display-{{ product.id }}" class="file-count-display">{% unless is_bulk %}0/{{ max_files }} photos selected{% endunless %}</div>
       <div id="processing-indicator" class="processing-indicator">
         <svg class="processing-spinner" viewBox="0 0 50 50">
@@ -281,6 +281,7 @@
       <div
         id="media-upload-status-{{ product.id }}"
         class="upload-status"
+        role="alert"
       ></div>
       <div id="upload-progress" class="upload-progress">
         <div class="progress-bar-track">

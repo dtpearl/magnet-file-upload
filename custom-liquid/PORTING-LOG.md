@@ -261,3 +261,54 @@ is the exact change, so the prose only has to say what and why.
   --only snippets/social-consent.liquid --nodelete --allow-live` command;
   live matches this file.
 - Porting notes: none. The change is one line of label text.
+
+### 2026-12-15  (this commit)  Catch drops anywhere in the modal and say what happened
+
+- Snippets: photo-upload-core.liquid, photo-upload.liquid, photo-upload-styles.liquid
+- Blocks: photo-upload-core.html, all four shape blocks, photo-upload-styles.html
+  (and the CSS copy in test.html)
+- What changed: only `.upload-area` was a drop target. Once photos are in,
+  the zone is one strip and the thumbnail grid is most of the modal, and in
+  testing the extra photos were dropped on the grid. No handler there means
+  the browser's default: it opened the image in the tab, leaving the product
+  page and the five photos already chosen. The whole
+  `select-photos-modal-{{ product.id }}` element is now the target
+  (dragenter, dragover, dragleave, drop, filtered to drags carrying files).
+  While there is room, `drag-active` goes on the modal and the stylesheet
+  tints the zone and frames `.modal-content` with a dashed outline, so "drop
+  anywhere here" is visible; a dragenter/dragleave counter stops the frame
+  flickering as the pointer crosses children. The old `.upload-area.dragover`
+  rule and handlers are gone. A window-level dragover/drop listener calls
+  `preventDefault` whenever either modal is open, so a drop on the backdrop
+  or on the crop modal can no longer navigate away either. At the maximum
+  the drop is still caught but nothing lights up and the zone stays hidden;
+  `addFilesToFileInput` writes to the footer line instead: "This pack is
+  full: you already have 6 of 6 photos. Remove a photo first to swap one in."
+  (bulk: "This pack takes 1 photo and you already have it. Remove it first
+  to swap in another.").
+
+  Separately, dropping or picking more photos than the pack has room for
+  showed "You can only upload a maximum of 6 photos." as plain red body text
+  under the button, which read as a footnote. The picker and the drop zone
+  already shared `addFilesToFileInput`, so one message serves both. It names the action and the numbers: "You dropped
+  3 photos, but only 1 more will fit: you already have 5 of 6. None were
+  added - please choose just 1." With nothing selected yet: "You chose 9
+  photos, but this pack takes 6. None were added - please choose up to 6."
+  The picker says "chose", the drop zone "dropped". The batch is still
+  refused whole rather than trimmed. The message is scrolled into view,
+  and the file input is cleared so re-picking the same files fires
+  `change` again. Both `.upload-status` elements carry `role="alert"` so
+  screen readers announce whatever is written to them. `.upload-status`
+  is now a boxed callout (tinted background, border, 8px radius, full width
+  of the zone up to 480px) and takes the 18px desktop size; the same box
+  styles the unreadable-file and upload-failed messages, which share the
+  class.
+- Porting notes: in photo-upload-core.html, replace the three `uploadArea`
+  drag listeners with the `selectPhotosModal` block (it uses the existing
+  `anyModalOpen` helper), replace `addFilesToFileInput` and its two callers
+  (the drop handler passes "dropped", the change handler "chose"), add the
+  `photos()` helper above it, and bump the version stamps. In each shape
+  block add `role="alert"` to the two `upload-status` divs. In the
+  stylesheet replace `.upload-area.dragover` with the two `drag-active`
+  rules, replace the `.upload-status` and `.upload-status:empty` rules, and
+  add `.upload-status` to the 18px list in the 769px breakpoint.

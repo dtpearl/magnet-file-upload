@@ -1,6 +1,6 @@
 <!--
   Photo Upload Core
-  Version: 2026-11-20.1
+  Version: 2026-12-15.1
   Shared JavaScript for photo upload components.
   Include this section after photo-upload-styles and before variant sections.
 
@@ -15,7 +15,7 @@
 />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <script>
-  console.log("[photo-upload-core] v2026-11-20.1");
+  console.log("[photo-upload-core] v2026-12-15.1");
   window.PhotoUploader = (function () {
     const SAFE_AREA_PERCENTAGE = 0.9;
     const OUTPUT_MIN_SHORT_SIDE = 2000;
@@ -363,15 +363,56 @@
         return aspectRatio;
       }
 
-      // Drag and drop (background color via .dragover class in styles)
-      uploadArea.addEventListener("dragover", (e) => { e.preventDefault(); uploadArea.classList.add("dragover"); });
-      uploadArea.addEventListener("dragleave", (e) => { e.preventDefault(); uploadArea.classList.remove("dragover"); });
-      uploadArea.addEventListener("drop", (e) => {
+      // Drag and drop. The whole modal is the target, not just the zone:
+      // once photos are in, the zone is one strip and the thumbnail grid is
+      // most of the screen, and a drop that lands outside a handler is the
+      // browser's default - it opens the image in the tab and the pack
+      // already selected is gone. Highlighted via .drag-active on the modal
+      // while there is room; at the maximum the drop is still caught and
+      // explained, but nothing lights up.
+      const selectPhotosModal = document.getElementById(
+        `select-photos-modal-${productId}`,
+      );
+      const hasFiles = (e) =>
+        e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+      let dragDepth = 0; // dragenter/dragleave fire for every child crossed
+      const setDragActive = (on) => {
+        selectPhotosModal.classList.toggle(
+          "drag-active",
+          on && selectedFiles.length < maxFiles,
+        );
+      };
+      selectPhotosModal.addEventListener("dragenter", (e) => {
+        if (!hasFiles(e)) return;
         e.preventDefault();
-        uploadArea.classList.remove("dragover");
-        const files = Array.from(e.dataTransfer.files);
-        if (files.length) addFilesToFileInput(files);
+        dragDepth++;
+        setDragActive(true);
       });
+      selectPhotosModal.addEventListener("dragover", (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      });
+      selectPhotosModal.addEventListener("dragleave", (e) => {
+        if (!hasFiles(e)) return;
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) setDragActive(false);
+      });
+      selectPhotosModal.addEventListener("drop", (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        dragDepth = 0;
+        setDragActive(false);
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length) addFilesToFileInput(files, "dropped");
+      });
+      // Safety net: while either modal is open, a drop that misses the modal
+      // (the backdrop, the crop modal, the page edge) must not navigate.
+      ["dragover", "drop"].forEach((type) =>
+        window.addEventListener(type, (e) => {
+          if (hasFiles(e) && anyModalOpen()) e.preventDefault();
+        }),
+      );
 
       customUploadButton.addEventListener("click", () => actualFileInput.click());
 
@@ -497,17 +538,55 @@
         }
       });
 
-      function addFilesToFileInput(files) {
+      // Both ways in - the picker and the drop zone - land here, so the
+      // over-limit message is the same for both. The whole batch is refused
+      // rather than the first few taken: silently keeping some of a drop is
+      // harder to explain than "none were added, pick N".
+      const photos = (n) => `${n} photo${n === 1 ? "" : "s"}`;
+
+      function addFilesToFileInput(files, how = "chose") {
         const newFiles = Array.from(files);
-        if (selectedFiles.length + newFiles.length > maxFiles) {
-          uploadStatus.textContent = `You can only upload a maximum of ${maxFiles} photos.`;
+        const remaining = maxFiles - selectedFiles.length;
+        if (remaining <= 0) {
+          // The zone (and its status line) is hidden once the pack is full,
+          // so this goes to the footer line instead.
+          mediaUploadStatus.textContent =
+            maxFiles === 1
+              ? "This pack takes 1 photo and you already have it. Remove it first to swap in another."
+              : `This pack is full: you already have ${maxFiles} of ${maxFiles} photos. Remove a photo first to swap one in.`;
+          mediaUploadStatus.scrollIntoView({
+            block: "nearest",
+            behavior: prefersReducedMotion ? "auto" : "smooth",
+          });
+          actualFileInput.value = "";
+          return;
+        }
+        if (newFiles.length > remaining) {
+          const have = selectedFiles.length;
+          const fit =
+            remaining === 1
+              ? "only 1 more will fit"
+              : `only ${remaining} more will fit`;
+          uploadStatus.textContent =
+            have === 0
+              ? `You ${how} ${photos(newFiles.length)}, but this pack takes ${maxFiles}. ` +
+                `None were added - please choose ${maxFiles === 1 ? "just 1" : `up to ${maxFiles}`}.`
+              : `You ${how} ${photos(newFiles.length)}, but ${fit}: you already have ${have} of ${maxFiles}. ` +
+                `None were added - please choose ${remaining === 1 ? "just 1" : `up to ${remaining}`}.`;
+          // The zone can sit above the fold once thumbnails are in and the
+          // modal has been scrolled, so bring the message to the eye.
+          uploadStatus.scrollIntoView({
+            block: "nearest",
+            behavior: prefersReducedMotion ? "auto" : "smooth",
+          });
+          actualFileInput.value = "";
           return;
         }
         processNewFiles(newFiles);
       }
 
       actualFileInput.addEventListener("change", (e) => {
-        addFilesToFileInput(Array.from(e.target.files));
+        addFilesToFileInput(Array.from(e.target.files), "chose");
       });
 
       // Orientation toggle (rectangle only)
