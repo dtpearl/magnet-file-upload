@@ -483,7 +483,7 @@ is the exact change, so the prose only has to say what and why.
   local md5sum. Not pushed: photo-upload-replacement, cart-quantity-control
   and social-consent, which were already live and unchanged.
 
-### 2026-12-17  (this commit)  Warmer copy: unreadable files, the cropped-set note, the cropper, and the grid's primary button
+### 2026-12-17  370406a  Warmer copy: unreadable files, the cropped-set note, the cropper, and the grid's primary button
 
 - Snippets: photo-upload.liquid, photo-upload-core.liquid,
   photo-upload-styles.liquid, photo-upload-replacement.liquid
