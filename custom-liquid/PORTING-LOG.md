@@ -538,7 +538,7 @@ is the exact change, so the prose only has to say what and why.
   batch, for photo-upload, photo-upload-styles, photo-upload-core and
   photo-upload-replacement; verified by Admin API checksums.
 
-### 2026-12-17  (this commit)  Edit photos from the cart
+### 2026-12-17  bb7eb66  Edit photos from the cart
 
 - Snippets: photo-upload-core.liquid, photo-upload.liquid,
   photo-upload-styles.liquid, photo-preview.liquid, cart-photo-preview.liquid
