@@ -313,7 +313,7 @@ is the exact change, so the prose only has to say what and why.
   rules, replace the `.upload-status` and `.upload-status:empty` rules, and
   add `.upload-status` to the 18px list in the 769px breakpoint.
 
-### 2026-12-15  (this commit)  Stop saying "upload" before checkout
+### 2026-12-15  b5a7791  Stop saying "upload" before checkout
 
 - Snippets: photo-upload.liquid, photo-upload-core.liquid
 - Blocks: all four shape blocks, photo-upload-core.html
@@ -341,7 +341,7 @@ is the exact change, so the prose only has to say what and why.
   the `modalTitleEl` block at the top of `updateUploadUI` in
   photo-upload-core.html, and the version stamps.
 
-### 2026-12-16  (this commit)  Order previews in the modal, beside Add to Cart, and in the cart
+### 2026-12-16  b5a7791  Order previews in the modal, beside Add to Cart, and in the cart
 
 - Snippets: photo-preview.liquid (new), cart-photo-preview.liquid (new),
   photo-upload.liquid, photo-upload-core.liquid, photo-upload-styles.liquid
@@ -417,7 +417,7 @@ is the exact change, so the prose only has to say what and why.
   the `.order-preview*` rules before `.post-selection-info` and two sizes
   in the 769px breakpoint.
 
-### 2026-12-17  (this commit)  One phase, one render, one event, two footer buttons
+### 2026-12-17  b5a7791  One phase, one render, one event, two footer buttons
 
 - Snippets: photo-upload-core.liquid, photo-upload.liquid, photo-upload-styles.liquid
 - Blocks: photo-upload-core.html, all four shape blocks, photo-upload-styles.html
@@ -453,7 +453,7 @@ is the exact change, so the prose only has to say what and why.
   control, and the phase rules in the stylesheet. Port it as a whole or not
   at all.
 
-### 2026-12-17  (this commit)  Crop container hugs the photo and keeps a desktop floor
+### 2026-12-17  b5a7791  Crop container hugs the photo and keeps a desktop floor
 
 - Snippets: photo-upload-core.liquid, photo-upload-styles.liquid
 - Blocks: photo-upload-core.html, photo-upload-styles.html
