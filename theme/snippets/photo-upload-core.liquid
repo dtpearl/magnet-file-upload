@@ -1,6 +1,6 @@
 <!--
   Photo Upload Core
-  Version: 2026-12-17.2
+  Version: 2026-12-17.3
   Shared JavaScript for photo upload components.
   Include this section after photo-upload-styles and before variant sections.
 
@@ -15,7 +15,7 @@
 />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <script>
-  console.log("[photo-upload-core] v2026-12-17.2");
+  console.log("[photo-upload-core] v2026-12-17.3");
   window.PhotoUploader = (function () {
     const SAFE_AREA_PERCENTAGE = 0.9;
     const OUTPUT_MIN_SHORT_SIDE = 2000;
@@ -115,6 +115,114 @@
       // The crop modal opens on top of the select modal, so only release the
       // page once nothing is left open.
       if (!anyModalOpen()) unlockBackgroundScroll();
+      document.dispatchEvent(
+        new CustomEvent("photoModalClosed", { detail: { modalId } }),
+      );
+    }
+
+    // ---- Browser copy of a confirmed pack ------------------------------
+    // Written when a pack is confirmed, read when that pack is reopened for
+    // editing from the cart: the full-frame originals, the crops, and each
+    // crop's frame, so a re-crop starts from the original with the frame the
+    // customer chose. It is a convenience, not a record: when it is missing
+    // (another browser, cleared storage) the pack loads from Cloudinary and
+    // editing starts from the uploaded crops instead. Records older than
+    // KEEP_DAYS are dropped on the next product page load.
+    const PackStore = (function () {
+      const DB_NAME = "luxmagnetco-packs";
+      const STORE = "packs";
+      const KEEP_DAYS = 14;
+      function open() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error("no IndexedDB"));
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () =>
+            req.result.createObjectStore(STORE, { keyPath: "key" });
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+      const key = (sessionId, packNumber) => `${sessionId}/${packNumber}`;
+      async function save(sessionId, packNumber, pack) {
+        try {
+          const db = await open();
+          await new Promise((resolve, reject) => {
+            const t = db.transaction(STORE, "readwrite");
+            t.objectStore(STORE).put({
+              key: key(sessionId, packNumber),
+              savedAt: Date.now(),
+              ...pack,
+            });
+            t.oncomplete = resolve;
+            t.onerror = () => reject(t.error);
+            t.onabort = () => reject(t.error);
+          });
+          db.close();
+          return true;
+        } catch (err) {
+          console.warn("[photo-upload-core] pack copy not saved:", err);
+          return false;
+        }
+      }
+      async function load(sessionId, packNumber) {
+        try {
+          const db = await open();
+          const rec = await new Promise((resolve, reject) => {
+            const req = db
+              .transaction(STORE, "readonly")
+              .objectStore(STORE)
+              .get(key(sessionId, packNumber));
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+          db.close();
+          return rec;
+        } catch (err) {
+          return null;
+        }
+      }
+      async function prune() {
+        try {
+          const db = await open();
+          const cutoff = Date.now() - KEEP_DAYS * 864e5;
+          await new Promise((resolve, reject) => {
+            const t = db.transaction(STORE, "readwrite");
+            const req = t.objectStore(STORE).openCursor();
+            req.onsuccess = () => {
+              const cur = req.result;
+              if (!cur) return;
+              if ((cur.value.savedAt || 0) < cutoff) cur.delete();
+              cur.continue();
+            };
+            t.oncomplete = resolve;
+            t.onerror = () => reject(t.error);
+          });
+          db.close();
+        } catch (err) {
+          /* nothing to prune */
+        }
+      }
+      return { save, load, prune };
+    })();
+
+    const CLOUDINARY_DELIVERY =
+      "https://res.cloudinary.com/djzc7ih0g/image/upload";
+
+    // Natural pixel size of an image blob.
+    function imageSize(blob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Image format not supported"));
+        };
+        img.src = url;
+      });
     }
 
     function generateSessionId() {
@@ -258,6 +366,12 @@
       let selectedFiles = [];
       let croppedFiles = [];
       let cropOrientations = [];
+      // Each crop's frame on its source, as Cropper reports it (x, y, width,
+      // height in source pixels), so a reopened photo starts where it was.
+      let cropData = [];
+      // Set while a pack from the cart is being edited:
+      // { sessionId, packNumber, lineKey, source: "store" | "cloudinary" }.
+      let editing = null;
       let currentCropperInstance = null;
       let currentCropIndex = -1;
       let currentOrientation = "landscape";
@@ -530,6 +644,10 @@
         } else if (p === "review") {
           save();
         } else if (p === "confirmed") {
+          if (editing) {
+            window.location.assign("/cart");
+            return;
+          }
           closeModal(`select-photos-modal-${productId}`);
         }
       });
@@ -578,12 +696,144 @@
               ? "Oops, your photo didn't upload. Give it another go."
               : `Oops, photo ${uploadedCount + 1} didn't upload. Give it another go.`;
           mode = "review";
-        } else {
-          lastSave = { sessionId, packNumber };
-          mode = "confirmed";
+          render();
+          return;
         }
+
+        // Editing a pack that is already a cart line: point the line at the
+        // fresh pack. The old pack stays in Cloudinary, unreferenced.
+        if (editing && editing.lineKey) {
+          try {
+            await repointCartLine(editing.lineKey, packNumber);
+          } catch (err) {
+            console.warn("[photo-upload-core] cart line not updated:", err);
+            mediaUploadStatus.textContent =
+              "Your photos uploaded, but we couldn't update your cart. Please remove this pack from your cart and add it again.";
+            mode = "review";
+            render();
+            return;
+          }
+        }
+
+        lastSave = { sessionId, packNumber };
+        mode = "confirmed";
+        // The browser copy, for a later edit from the cart. Not awaited:
+        // the save is done whether or not the copy lands.
+        PackStore.save(sessionId, packNumber, {
+          variant,
+          originals: selectedFiles.slice(),
+          crops: croppedFiles.slice(),
+          orientations: cropOrientations.slice(),
+          cropData: cropData.slice(),
+        });
         render();
       }
+
+      async function repointCartLine(lineKey, packNumber) {
+        const cart = await fetch("/cart.js", {
+          headers: { Accept: "application/json" },
+        }).then((r) => r.json());
+        const line = (cart.items || []).find((i) => i.key === lineKey);
+        if (!line) throw new Error("cart line not found");
+        const properties = {
+          ...(line.properties || {}),
+          _pack_number: String(packNumber),
+        };
+        const res = await fetch("/cart/change.js", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({ id: lineKey, quantity: line.quantity, properties }),
+        });
+        if (!res.ok) throw new Error(`cart change ${res.status}`);
+        return res.json();
+      }
+
+      // ---- Reopening a pack from the cart --------------------------------
+      // The browser copy first (originals and frames, so re-crops start where
+      // they were); otherwise the uploaded crops from Cloudinary, where each
+      // crop is the photo and the frame is the whole of it.
+      async function loadPackFromCloudinary(sessionId, packNumber) {
+        const originals = [];
+        const orientations = [];
+        const frames = [];
+        const folder = `${CLOUDINARY_DELIVERY}/shopify_uploads/${sessionId}/${packFolder(packNumber)}`;
+        for (let i = 1; i <= maxFiles; i++) {
+          try {
+            const res = await fetch(`${folder}/${String(i).padStart(2, "0")}.jpg`);
+            if (!res.ok) return null;
+            const blob = await res.blob();
+            const size = await imageSize(blob);
+            originals.push(
+              new File([blob], `photo-${i}.jpg`, { type: "image/jpeg" }),
+            );
+            orientations.push(size.width >= size.height ? "landscape" : "portrait");
+            frames.push({ x: 0, y: 0, width: size.width, height: size.height });
+          } catch (err) {
+            return null;
+          }
+        }
+        return {
+          variant,
+          originals,
+          crops: originals.slice(),
+          orientations,
+          cropData: frames,
+        };
+      }
+
+      async function loadPackForEditing(target) {
+        let rec = await PackStore.load(target.sessionId, target.packNumber);
+        let source = "store";
+        const usable =
+          rec &&
+          rec.variant === variant &&
+          Array.isArray(rec.crops) &&
+          rec.crops.length === maxFiles &&
+          Array.isArray(rec.originals) &&
+          rec.originals.length === maxFiles;
+        if (!usable) {
+          rec = await loadPackFromCloudinary(target.sessionId, target.packNumber);
+          source = "cloudinary";
+        }
+        if (!rec) {
+          mediaUploadStatus.textContent =
+            "We couldn't load the photos for this pack. Please remove it from your cart and add it again.";
+          openModal(`select-photos-modal-${productId}`);
+          return false;
+        }
+        selectedFiles = rec.originals.map((b, i) =>
+          b instanceof File ? b : new File([b], `photo-${i + 1}.jpg`, { type: "image/jpeg" }),
+        );
+        croppedFiles = rec.crops.slice();
+        cropOrientations = hasOrientation ? (rec.orientations || []).slice() : [];
+        cropData = (rec.cropData || []).slice();
+        editing = { ...target, source };
+        lastSave = { sessionId: target.sessionId, packNumber: target.packNumber };
+        selectPhotosModal.dataset.loadedFrom = source;
+        mode = "edit";
+        processThumbnails();
+        render();
+        openModal(`select-photos-modal-${productId}`);
+        return true;
+      }
+
+      // Closing the modal after an edit has been saved leaves the page ready
+      // for a new pack rather than holding the edited one. The edit link's
+      // parameters go too, so a refresh does not reopen the pack.
+      document.addEventListener("photoModalClosed", (e) => {
+        if (e.detail.modalId !== `select-photos-modal-${productId}`) return;
+        if (editing && phase() === "confirmed") {
+          const url = new URL(window.location.href);
+          ["edit_session", "edit_pack", "edit_line"].forEach((k) =>
+            url.searchParams.delete(k),
+          );
+          window.history.replaceState(null, "", url.toString());
+          resetUploader({ quiet: true });
+        }
+      });
 
       // Both ways in - the picker and the drop zone - land here, so the
       // over-limit message is the same for both. The whole batch is refused
@@ -698,8 +948,12 @@
         if (currentCropperInstance) fitCropContainer();
       });
 
+      const reopenedNoteEl = document.querySelector(".crop-info--reopened");
       function startCropping(index) {
         uploadStatus.textContent = "";
+        if (reopenedNoteEl) {
+          reopenedNoteEl.hidden = !(editing && editing.source === "cloudinary");
+        }
         currentCropIndex = index;
         const file = selectedFiles[index];
         if (hasOrientation) {
@@ -720,7 +974,13 @@
             rotatable: true,
             scalable: true,
             zoomable: true,
-            ready: () => drawSafeArea(),
+            ready: () => {
+              const frame = cropData[index];
+              if (frame && currentCropperInstance) {
+                currentCropperInstance.setData(frame);
+              }
+              drawSafeArea();
+            },
             cropmove: () => drawSafeArea(),
           });
         };
@@ -729,9 +989,10 @@
 
       cropApply.addEventListener("click", () => {
         if (!currentCropperInstance) return;
-        const cropData = currentCropperInstance.getData();
-        const srcW = Math.round(cropData.width);
-        const srcH = Math.round(cropData.height);
+        const frame = currentCropperInstance.getData(true);
+        cropData[currentCropIndex] = frame;
+        const srcW = Math.round(frame.width);
+        const srcH = Math.round(frame.height);
         const shortSide = Math.min(srcW, srcH);
         const scale = Math.min(OUTPUT_MIN_SHORT_SIDE / shortSide, 1);
         const width = Math.round(srcW * scale);
@@ -899,13 +1160,37 @@
           const tiles = document.createElement("div");
           wrap.appendChild(tiles);
           window.PhotoPreview.render(tiles, { ...p.data, size: "small" });
+          const editHref = window.PhotoPreview.editUrl(p.item);
+          if (editHref) {
+            const link = document.createElement("a");
+            link.className = "order-preview-cart__edit";
+            link.href = editHref;
+            link.textContent = L.editLink || "Edit photos";
+            wrap.appendChild(link);
+          }
           root.appendChild(wrap);
         });
         cartPreviewEl.hidden = packs.length === 0;
       }
       refreshCartPreviews();
+      PackStore.prune();
+      // Arrived from an Edit photos link (cart line or "In your cart")?
+      {
+        const params = new URLSearchParams(window.location.search);
+        const editSession = params.get("edit_session");
+        const editPack = Number(params.get("edit_pack"));
+        if (editSession && /^[0-9A-Za-z-]+$/.test(editSession) && editPack > 0) {
+          loadPackForEditing({
+            sessionId: editSession,
+            packNumber: editPack,
+            lineKey: params.get("edit_line") || null,
+          });
+        }
+      }
 
       const modalTitleEl = selectPhotosModal.querySelector(".modal-title");
+      const editingNoteEl = selectPhotosModal.querySelector(".editing-note");
+      const completeTextEl = uploadCompleteEl.querySelector("p");
       const questionEl = orderPreviewEl
         ? orderPreviewEl.querySelector(".order-preview__question")
         : null;
@@ -934,9 +1219,26 @@
           p === "review" || p === "confirmed" ? L.secondaryEdit : L.secondaryRemove;
         secondaryBtn.hidden = p === "empty" || p === "saving";
         primaryBtn.textContent =
-          { review: L.primaryYes, saving: L.primarySaving, confirmed: L.primaryDone }[p] ||
-          L.primaryConfirm;
+          {
+            review: L.primaryYes,
+            saving: L.primarySaving,
+            confirmed: editing ? L.primaryBackToCart : L.primaryDone,
+          }[p] || L.primaryConfirm;
         primaryBtn.disabled = p === "saving" || choosing;
+
+        // Editing a pack from the cart: say so, and say where the save goes.
+        if (editingNoteEl) {
+          editingNoteEl.hidden = !editing;
+          if (editing) {
+            editingNoteEl.textContent =
+              editing.source === "cloudinary"
+                ? L.editingNoteUploaded
+                : L.editingNote;
+          }
+        }
+        if (completeTextEl) {
+          completeTextEl.textContent = editing ? L.completeEdited : L.complete;
+        }
 
         // The product page button says what the modal needs next.
         selectPhotosLabelEl.textContent =
@@ -960,7 +1262,9 @@
           requestAnimationFrame(() => handleSafeAreaOverlay());
         }
         if (miniPreviewEl) {
-          miniPreviewEl.hidden = p !== "confirmed";
+          // The small preview is for a pack about to be added; an edited
+          // pack is already in the cart and shows under "In your cart".
+          miniPreviewEl.hidden = p !== "confirmed" || !!editing;
           if (p === "confirmed") {
             renderPreviewInto(miniPreviewEl, ".order-preview-mini__tiles", "small");
           } else {
@@ -987,6 +1291,7 @@
               photoCount: maxFiles,
               magnetsPerUnit,
               save: p === "confirmed" ? lastSave : null,
+              editing: !!editing,
               ...(extra || {}),
             },
           }),
@@ -1068,7 +1373,12 @@
               cropHeight,
             );
             canvas.toBlob(
-              (croppedBlob) => resolve({ blob: croppedBlob, orientation }),
+              (croppedBlob) =>
+                resolve({
+                  blob: croppedBlob,
+                  orientation,
+                  frame: { x: sx, y: sy, width: cropWidth, height: cropHeight },
+                }),
               "image/jpeg",
               0.92,
             );
@@ -1103,6 +1413,7 @@
             const cropped = await createDefaultCrop(compressed);
             selectedFiles[writeIndex] = compressed;
             croppedFiles[writeIndex] = cropped.blob;
+            cropData[writeIndex] = cropped.frame;
             if (hasOrientation)
               cropOrientations[writeIndex] = cropped.orientation;
             writeIndex++;
@@ -1311,6 +1622,7 @@
         uploadStatus.textContent = "";
         selectedFiles.splice(index, 1);
         croppedFiles.splice(index, 1);
+        cropData.splice(index, 1);
         if (hasOrientation) cropOrientations.splice(index, 1);
         if (selectedFiles.length === 0) actualFileInput.value = "";
         processThumbnails();
@@ -1321,6 +1633,7 @@
         selectedFiles = [];
         croppedFiles = [];
         cropOrientations = [];
+        cropData = [];
         actualFileInput.value = "";
         processThumbnails();
         render();
@@ -1328,10 +1641,14 @@
 
       // Back to the opening state for the next pack. Fired after add to cart,
       // which is AJAX here and never reloads.
-      function resetUploader() {
+      function resetUploader(opts) {
+        const quiet = opts && opts.quiet;
         selectedFiles = [];
         croppedFiles = [];
         cropOrientations = [];
+        cropData = [];
+        editing = null;
+        delete selectPhotosModal.dataset.loadedFrom;
         actualFileInput.value = "";
         clearPendingRemove();
         confirmPanels.forEach((panel) => panel.classList.remove("active"));
@@ -1345,9 +1662,9 @@
         // The pack just added now shows under "In your cart".
         refreshCartPreviews();
         // Everything above silently undoes the save's visible signs.
-        setPackStatus(true);
+        if (!quiet) setPackStatus(true);
         console.log(
-          "[photo-upload-core] resetUploader: pack added to cart, uploader ready for the next one",
+          `[photo-upload-core] resetUploader: ${quiet ? "edit closed" : "pack added to cart"}, uploader ready for the next one`,
         );
       }
 

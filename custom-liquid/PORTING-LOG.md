@@ -537,3 +537,52 @@ is the exact change, so the prose only has to say what and why.
   `shopify theme push ... --allow-live --only` command as the previews
   batch, for photo-upload, photo-upload-styles, photo-upload-core and
   photo-upload-replacement; verified by Admin API checksums.
+
+### 2026-12-17  (this commit)  Edit photos from the cart
+
+- Snippets: photo-upload-core.liquid, photo-upload.liquid,
+  photo-upload-styles.liquid, photo-preview.liquid, cart-photo-preview.liquid
+- Blocks: photo-upload-core.html, all four shape blocks,
+  photo-upload-styles.html; the two preview snippets have no block form
+- What changed: a pack that is already a cart line can be reopened and
+  changed. Each cart line's preview carries an "Edit photos" link (so does
+  each pack under "In your cart" on the product page): the product page's
+  own URL with `edit_session`, `edit_pack` and `edit_line`
+  (`PhotoPreview.editUrl`). On load, the core reads those and reopens the
+  pack in the modal, phase ready, with a note under the title saying it is
+  editing the photos in the cart. The pack comes from one of two places. A
+  browser copy, written to IndexedDB (`luxmagnetco-packs`, key
+  `session/pack`) whenever a pack is confirmed: the full-frame originals,
+  the crops, orientations and each crop's frame (`cropData`, Cropper's
+  getData, recorded on Apply and for the default crop), so a reopened
+  photo's cropper starts from the original with the frame the customer
+  chose; records older than 14 days are pruned on the next product page
+  load. Failing that (another browser, cleared storage, mismatched pack),
+  the uploaded crops from Cloudinary, each the photo and the whole frame,
+  with the note saying so and the cropper carrying a line that bigger
+  reframes mean choosing the photo again. Saving an edited pack uploads a
+  fresh pack as usual, then repoints the cart line through
+  `/cart/change.js` (the line's properties with `_pack_number` replaced),
+  shows "Photos updated! They're saved to your cart." and offers "Back to
+  cart"; the small preview beside Add to Cart stays hidden and the product
+  form never receives the pack (`photosState` carries `editing`, which the
+  cart button control treats as not confirmed). Closing the modal after
+  such a save resets the uploader and strips the edit parameters from the
+  URL. If the line cannot be repointed, the customer is told the photos
+  uploaded and asked to remove and re-add the pack.
+- Harness: cart fixture lines carry `url`, `variant_id` and `key`;
+  serve.mjs answers `/cart/change.js` in memory; check-preview drives the
+  whole round trip against the real session in the fixture (reopen from
+  Cloudinary, save to pack 3, line repointed, Back to cart lands on the cart
+  showing pack 3, then the same pack reopens from the browser copy).
+- Porting notes: in the core, `PackStore`, `imageSize` and the
+  `photoModalClosed` event are module level; inside `init`, `cropData` and
+  `editing` state, the frame recording in `createDefaultCrop`, the apply
+  handler and the cropper's `ready`, `repointCartLine`,
+  `loadPackFromCloudinary`, `loadPackForEditing`, the edit branch of `save`,
+  the `photoModalClosed` listener, `resetUploader({ quiet })`, the editing
+  labels in `render`, and the edit link handling after `refreshCartPreviews`.
+  The shape blocks gain the `editing-note` paragraph, the
+  `crop-info--reopened` paragraph and seven labels; the stylesheet the
+  `.editing-note`, `.crop-info--reopened` and `.order-preview-cart__edit`
+  rules.

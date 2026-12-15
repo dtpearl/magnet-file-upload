@@ -17,10 +17,33 @@ const HOST = '127.0.0.1';
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${HOST}`);
-  // The cart snippet fetches the live cart to decide which steppers to lock.
+  // The cart snippet fetches the live cart to decide which steppers to lock,
+  // and the core reads it for the session and pack numbers.
   if (url.pathname === '/cart.js') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     return res.end(JSON.stringify(CART));
+  }
+  // Shopify's line update, as far as the core uses it: {id: key, quantity,
+  // properties} replaces the line's properties. Kept in memory for the run,
+  // so a test can read the change back; the fixture file is untouched.
+  if (url.pathname === '/cart/change.js' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; });
+    req.on('end', () => {
+      try {
+        const change = JSON.parse(body || '{}');
+        const item = CART.items.find(i => i.key === change.id);
+        if (!item) { res.writeHead(422, { 'content-type': 'application/json' }); return res.end('{"message":"line not found"}'); }
+        if (change.properties) item.properties = change.properties;
+        if (change.quantity !== undefined) item.quantity = change.quantity;
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify(CART));
+      } catch (err) {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end('{"message":"bad request"}');
+      }
+    });
+    return;
   }
   const route = ROUTES[url.pathname.replace(/\/$/, '') || '/'];
   if (!route) {

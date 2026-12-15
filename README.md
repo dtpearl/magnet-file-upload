@@ -166,13 +166,13 @@ snippets are live:**
 
 | Snippet | Current version |
 | --- | --- |
-| [photo-upload-styles.liquid](theme/snippets/photo-upload-styles.liquid) | 2026-12-17.2 |
-| [photo-upload-core.liquid](theme/snippets/photo-upload-core.liquid) | 2026-12-17.2 |
-| [photo-preview.liquid](theme/snippets/photo-preview.liquid) | 2026-12-16.1 |
-| [photo-upload.liquid](theme/snippets/photo-upload.liquid) | 2026-12-17.2 |
+| [photo-upload-styles.liquid](theme/snippets/photo-upload-styles.liquid) | 2026-12-17.3 |
+| [photo-upload-core.liquid](theme/snippets/photo-upload-core.liquid) | 2026-12-17.3 |
+| [photo-preview.liquid](theme/snippets/photo-preview.liquid) | 2026-12-17.1 |
+| [photo-upload.liquid](theme/snippets/photo-upload.liquid) | 2026-12-17.3 |
 | [photo-upload-replacement.liquid](theme/snippets/photo-upload-replacement.liquid) | 2026-12-17.1 |
 | [cart-quantity-control.liquid](theme/snippets/cart-quantity-control.liquid) | 2026-11-18.1 |
-| [cart-photo-preview.liquid](theme/snippets/cart-photo-preview.liquid) | 2026-12-16.1 |
+| [cart-photo-preview.liquid](theme/snippets/cart-photo-preview.liquid) | 2026-12-17.1 |
 | [social-consent.liquid](theme/snippets/social-consent.liquid) | 2026-11-30.3 |
 
 `social-consent` is standalone and newer than the port, so it has no

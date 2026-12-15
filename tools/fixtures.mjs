@@ -97,12 +97,12 @@ const replacementUrl = (variant) =>
   `https://luxmagnetco.com/pages/upload-your-photos?session=${PHOTO_SESSION}&product=rect-test&variant=${variant}`;
 export const CART = {
   items: [
-    { key: 'pack1', product_id: 'rect-test', title: 'Test Rectangle Magnet', quantity: 1,
+    { key: 'pack1', product_id: 'rect-test', variant_id: 'rect-test-default', url: '/rectangle?variant=rect-test-default', title: 'Test Rectangle Magnet', quantity: 1,
       properties: { _session_id: PHOTO_SESSION, _pack_number: '1', _photo_count: '6', _magnets_per_unit: '6',
                     _replacement_url: replacementUrl('rectangle'), Photos: '6 photos, one set per pack' } },
-    { key: 'bulk1', product_id: 'bulk-rect-test', title: 'Test Bulk Magnet - 60 magnets', quantity: 1,
+    { key: 'bulk1', product_id: 'bulk-rect-test', variant_id: 'bulk-rect-test-v60', url: '/bulk-rectangle?variant=bulk-rect-test-v60', title: 'Test Bulk Magnet - 60 magnets', quantity: 1,
       properties: { _session_id: PHOTO_SESSION, _pack_number: '2', _photo_count: '1', _magnets_per_unit: '60',
                     _replacement_url: replacementUrl('bulk-rectangle'), Photos: '1 photo, printed on 60 magnets' } },
-    { key: 'plain', product_id: 'plain-test', title: 'A Product With No Photos', quantity: 2, properties: {} },
+    { key: 'plain', product_id: 'plain-test', url: '/plain', title: 'A Product With No Photos', quantity: 2, properties: {} },
   ],
 };

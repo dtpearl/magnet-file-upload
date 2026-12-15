@@ -1,6 +1,6 @@
 {% comment %}
   Cart Photo Preview
-  Version: 2026-12-16.1
+  Version: 2026-12-17.1
   Cart page: under each magnet line, the photos as they will print, so the
   customer checks them here before pressing Checkout. Products without photos
   are left alone.
@@ -18,9 +18,9 @@
 
   The images come from Cloudinary by the session id, pack number and photo
   count on the line, resized for display; see photo-preview for the URL.
-  Nothing here can change the photos. Until editing from the cart exists,
-  the note tells the customer the one thing they can do: remove the pack and
-  add a new one.
+  "Edit photos" opens the product page with the pack named (edit_session,
+  edit_pack, edit_line); photo-upload-core reopens it there, and the save
+  points this line at the fresh pack and offers Back to cart.
 {% endcomment %}
 {% render 'photo-preview' %}
 <style>
@@ -32,8 +32,38 @@
     margin-top: 6px;
     font-size: 13px;
   }
+  .cart-photo-preview__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 8px;
+  }
+  .cart-photo-preview__edit {
+    display: inline-block;
+    padding: 8px 18px;
+    border: 1px solid #6b7280;
+    border-radius: 8px;
+    color: #374151;
+    background: transparent;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-decoration: none;
+    line-height: 1.5;
+    min-height: 44px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+  }
+  .cart-photo-preview__edit:hover,
+  .cart-photo-preview__edit:focus-visible {
+    background: #6b7280;
+    color: #fff;
+    outline: none;
+  }
   .cart-photo-preview__note {
-    margin: 4px 0 0;
+    margin: 0;
     font-size: 13px;
     line-height: 1.5;
     color: #4b5563;
@@ -103,11 +133,23 @@
         const tiles = document.createElement("div");
         box.appendChild(tiles);
         window.PhotoPreview.render(tiles, { ...data, size: "small" });
+        const actions = document.createElement("div");
+        actions.className = "cart-photo-preview__actions";
+        const href = window.PhotoPreview.editUrl(items[i]);
+        if (href) {
+          const edit = document.createElement("a");
+          edit.className = "cart-photo-preview__edit";
+          edit.href = href;
+          edit.textContent = "Edit photos";
+          actions.appendChild(edit);
+        }
         const note = document.createElement("p");
         note.className = "cart-photo-preview__note";
-        note.textContent =
-          "Check these before you check out. To change a photo, remove this pack and add a new one.";
-        box.appendChild(note);
+        note.textContent = href
+          ? "These are the ones we'll print. Changes come straight back to your cart."
+          : "These are the ones we'll print.";
+        actions.appendChild(note);
+        box.appendChild(actions);
         cell.appendChild(box);
       });
     }

@@ -8,7 +8,12 @@
 //   - bulk shows one tile with the tier's magnet count
 //   - "In your cart" on the product page lists the packs of that product
 //   - the cart page draws a preview under every photo line and none under a
-//     plain product
+//     plain product, with an Edit photos link on each photo line
+//   - Edit photos reopens the pack on the product page: from Cloudinary when
+//     there is no browser copy (the frame is the whole upload, the cropper
+//     says so), then saving uploads a fresh pack, repoints the cart line
+//     through /cart/change.js and offers Back to cart
+//   - a pack saved in this browser reopens from the browser copy
 //
 // Cloudinary's upload endpoint is intercepted, so nothing is uploaded; the
 // preview images for the cart cases are fetched from Cloudinary for the real
@@ -23,6 +28,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
+import { PHOTO_SESSION } from './fixtures.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const LIB = path.join(TOOLS, '.chromium-libs', 'root', 'usr', 'lib', 'x86_64-linux-gnu');
@@ -281,8 +287,71 @@ try {
   check('cart: pack line gets six tiles under its details', c[0].verdict === 'shown' && c[0].tiles === 6 && c[0].inDetails, JSON.stringify(c[0]));
   check('cart: bulk line gets one tile with the tier count', c[1].verdict === 'shown' && c[1].tiles === 1 && c[1].badge === '× 60', JSON.stringify(c[1]));
   check('cart: plain product gets nothing', c[2].verdict === 'none' && c[2].tiles === 0, JSON.stringify(c[2]));
+  const hrefs = await page.evaluate(() => [...document.querySelectorAll('tr.cart-item')].map(r => r.querySelector('.cart-photo-preview__edit')?.getAttribute('href') ?? null));
+  const expectHref = `/rectangle?variant=rect-test-default&edit_session=${PHOTO_SESSION}&edit_pack=1&edit_line=pack1`;
+  check('cart: Edit photos links name the pack and the line', hrefs[0] === expectHref && hrefs[1] && hrefs[1].includes('edit_pack=2') && hrefs[2] === null, JSON.stringify(hrefs));
   if (c[0].loaded !== 6) results.push(`NOTE  only ${c[0].loaded}/6 cart line images loaded from Cloudinary (network?)`);
   await page.screenshot({ path: path.join(SHOTS, 'cart-page.png'), fullPage: true });
+
+
+  // --- Edit photos from the cart: reopen from Cloudinary, save, repoint the line
+  const changes = [];
+  page.on('request', r => { if (r.url().endsWith('/cart/change.js')) changes.push(JSON.parse(r.postData() || '{}')); });
+  const idsBefore = uploadedIds.length;
+  await page.goto(`${BASE}${expectHref}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelector('.select-photos-modal.active') && document.querySelectorAll('.main-thumbnail-container .main-thumbnail').length === 6, null, { timeout: 60000 });
+  await page.waitForTimeout(400);
+  const o1 = await page.evaluate(() => ({
+    from: document.querySelector('.select-photos-modal').dataset.loadedFrom,
+    phase: document.querySelector('.select-photos-modal').dataset.phase,
+    note: document.querySelector('.editing-note').hidden ? null : document.querySelector('.editing-note').textContent,
+    product: document.querySelector('.select-photos-button').textContent.trim(),
+    primary: document.querySelector('#modal-primary-btn').textContent.trim(),
+    addDisabled: document.querySelector('button[name="add"]').disabled,
+  }));
+  check('Edit photos reopens the pack from Cloudinary when there is no browser copy', o1.from === 'cloudinary' && o1.phase === 'ready' && /versions you uploaded/.test(o1.note || '') && o1.product === 'Check photos' && o1.primary === 'Looks good, continue' && o1.addDisabled, JSON.stringify(o1));
+  await page.evaluate(() => document.querySelector('.main-thumbnail').click());
+  await page.waitForTimeout(1200);
+  const o2 = await page.evaluate(() => ({ cropOpen: document.querySelector('#edit-photos-modal').classList.contains('active'), noteShown: !document.querySelector('.crop-info--reopened').hidden }));
+  check('cropper on an uploaded crop says it is adjusting the uploaded version', o2.cropOpen && o2.noteShown, JSON.stringify(o2));
+  await page.click('#crop-cancel');
+  await page.waitForFunction(() => !document.querySelector('#edit-photos-modal').classList.contains('active'), null, { timeout: 15000 });
+  await page.waitForTimeout(200);
+  await page.click('#modal-primary-btn'); await page.waitForTimeout(300);
+  await page.click('#modal-primary-btn');
+  await page.waitForFunction(() => document.querySelector('.select-photos-modal').dataset.phase === 'confirmed', null, { timeout: 60000 });
+  await page.waitForTimeout(300);
+  const packsNow = [...new Set(uploadedIds.slice(idsBefore).map(id => id.split('/')[2]))];
+  const o3 = await page.evaluate(() => ({
+    primary: document.querySelector('#modal-primary-btn').textContent.trim(),
+    complete: document.querySelector('#upload-complete p').textContent.trim(),
+    miniHidden: document.querySelector('.order-preview-mini').hidden,
+    addDisabled: document.querySelector('button[name="add"]').disabled,
+    props: document.querySelectorAll('#test-product-form input[name^="properties["]').length,
+  }));
+  check('saving an edited pack uploads a fresh pack number', packsNow.length === 1 && packsNow[0] === 'pack-03', JSON.stringify(packsNow));
+  check('the cart line is repointed at the fresh pack', changes.length === 1 && changes[0].id === 'pack1' && changes[0].properties && changes[0].properties._pack_number === '3' && changes[0].properties._session_id === PHOTO_SESSION, JSON.stringify(changes));
+  check('an edited pack offers Back to cart and never reaches the product form', o3.primary === 'Back to cart' && /Photos updated/.test(o3.complete) && o3.miniHidden && o3.addDisabled && o3.props === 0, JSON.stringify(o3));
+  await page.screenshot({ path: path.join(SHOTS, 'edit-from-cart-confirmed.png') });
+  await page.click('#modal-primary-btn');
+  await page.waitForURL('**/cart', { timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('tr.cart-item')].every(r => r.hasAttribute('data-cart-photo-preview')), null, { timeout: 5000 });
+  const o4 = await page.evaluate(() => ({ src: document.querySelector('tr.cart-item .cart-photo-preview img')?.getAttribute('src') ?? '', href: document.querySelector('tr.cart-item .cart-photo-preview__edit')?.getAttribute('href') ?? '' }));
+  check('Back to cart lands on the cart, which now shows the fresh pack', /pack-03\/01\.jpg/.test(o4.src) && /edit_pack=3/.test(o4.href), JSON.stringify(o4));
+
+  // --- the pack just saved reopens from the browser copy
+  await page.goto(`${BASE}${o4.href}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelector('.select-photos-modal.active') && document.querySelectorAll('.main-thumbnail-container .main-thumbnail').length === 6, null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  const o5 = await page.evaluate(async () => {
+    const stored = await new Promise((resolve) => {
+      const req = indexedDB.open('luxmagnetco-packs', 1);
+      req.onsuccess = () => { const db = req.result; const g = db.transaction('packs').objectStore('packs').getAll(); g.onsuccess = () => { resolve(g.result.map(r => ({ key: r.key, originals: r.originals?.length, crops: r.crops?.length, frames: r.cropData?.length }))); db.close(); }; g.onerror = () => resolve(null); };
+      req.onerror = () => resolve(null);
+    });
+    return { from: document.querySelector('.select-photos-modal').dataset.loadedFrom, note: document.querySelector('.editing-note').textContent, stored };
+  });
+  check('a pack saved in this browser reopens from the browser copy, with originals and frames', o5.from === 'store' && /Tap a photo to adjust it/.test(o5.note) && Array.isArray(o5.stored) && o5.stored.some(r => r.key.endsWith('/3') && r.originals === 6 && r.crops === 6 && r.frames === 6), JSON.stringify(o5));
 
   check('no page errors', errors.length === 0, errors.join(' | '));
 } finally {

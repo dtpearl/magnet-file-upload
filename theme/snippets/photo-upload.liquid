@@ -1,6 +1,6 @@
 {% comment %}
   Photo Upload - product page
-  Version: 2026-12-17.2
+  Version: 2026-12-17.3
 
   The single line both product templates need:
 
@@ -221,6 +221,12 @@
         <h2 class="modal-title">Select your photo{% unless is_bulk %}s{% endunless %}</h2>
       </div>
     </div>
+    {%- comment -%}
+      Shown while a pack from the cart is being edited; text from the labels
+      table, chosen by whether the pack came from the browser copy or from
+      the uploaded crops.
+    {%- endcomment -%}
+    <p class="editing-note" hidden></p>
 
     <div class="upload-area">
       <input
@@ -416,6 +422,10 @@
         Everything inside the dotted line shows on the front of your magnet. The
         rest wraps around the edges, so keep faces and important details inside.
       </p>
+      <p class="crop-info crop-info--reopened" hidden>
+        You're adjusting the photo as it was uploaded. To reframe it more than
+        this, choose the photo again from your camera roll.
+      </p>
       <div class="crop-controls">
         {%- if has_orientation %}
         <div class="orientation-toggle">
@@ -477,6 +487,12 @@
         primaryYes: "{% if is_bulk %}Yes, this is the one{% else %}Yes, these are the ones{% endif %}",
         primarySaving: "Uploading...",
         primaryDone: "Done",
+        primaryBackToCart: "Back to cart",
+        complete: "{% if is_bulk %}Photo confirmed! Add it to your cart when you're ready.{% else %}Photos confirmed! Add them to your cart when you're ready.{% endif %}",
+        completeEdited: "{% if is_bulk %}Photo updated! It's saved to your cart.{% else %}Photos updated! They're saved to your cart.{% endif %}",
+        editingNote: "You're editing the photos in your cart. Tap a photo to adjust it, or swap one out. Changes save straight back to your cart.",
+        editingNoteUploaded: "You're editing the photos in your cart from the versions you uploaded. You can adjust or swap them; to reframe one more than that, choose it again from your camera roll.",
+        editLink: "Edit photos",
         secondaryRemove: "{% if is_bulk %}Remove photo{% else %}Remove all photos{% endif %}",
         secondaryEdit: "Edit photo{% unless is_bulk %}s{% endunless %}",
       },
@@ -682,11 +698,13 @@
       // The core reports its phase (photosState). "confirmed" carries the
       // save and opens the buttons with the properties written; any other
       // phase - still choosing, editing after a save, or reset after add to
-      // cart (`added`) - means no pack may reach the form.
+      // cart (`added`) - means no pack may reach the form. A pack edited
+      // from the cart (`editing`) is already a cart line and repoints that
+      // line itself, so it never reaches the form either.
       document.addEventListener("photosState", function (e) {
         const d = e.detail || {};
         if (d.added) packInCart = true;
-        if (d.phase === "confirmed" && d.save) {
+        if (d.phase === "confirmed" && d.save && !d.editing) {
           uploaded = {
             sessionId: d.save.sessionId,
             packNumber: d.save.packNumber,

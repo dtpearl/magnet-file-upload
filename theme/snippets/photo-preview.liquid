@@ -1,6 +1,6 @@
 <!--
   Photo Preview
-  Version: 2026-12-16.1
+  Version: 2026-12-17.1
   Renders a set of photos the way they will print: one tile per magnet in
   the magnet's own shape, showing the whole crop with the printed face marked
   by the same dashed box the editing grid draws - the photo outside it wraps
@@ -33,8 +33,12 @@
       transformation.
 
     fromCartItem(item, width)
-      { variant, photos, magnetsPerUnit } for a /cart.js line item that
-      carries the photo properties, or null for any other line.
+      { variant, photos, magnetsPerUnit, session, pack } for a /cart.js line
+      item that carries the photo properties, or null for any other line.
+
+    editUrl(item)
+      the product page link that reopens this line's pack for editing
+      (edit_session, edit_pack, edit_line on the item's own url), or null.
 -->
 <style>
   .photo-preview {
@@ -224,7 +228,25 @@
           variant,
           photos,
           magnetsPerUnit: Number(p._magnets_per_unit) || count,
+          session,
+          pack,
         };
+      }
+
+      // Edit photos: the product page, with the pack named so photo-upload-core
+      // reopens it, and the line key so the save repoints this line.
+      function editUrl(item) {
+        const data = fromCartItem(item, 1);
+        if (!data || !item.url || !item.key) return null;
+        try {
+          const url = new URL(item.url, window.location.origin);
+          url.searchParams.set("edit_session", data.session);
+          url.searchParams.set("edit_pack", String(data.pack));
+          url.searchParams.set("edit_line", item.key);
+          return url.pathname + url.search;
+        } catch (err) {
+          return null;
+        }
       }
 
       function caption(shape, photos, magnetsPerUnit) {
@@ -302,6 +324,6 @@
         container.appendChild(cap);
       }
 
-      return { render, cloudinaryUrl, fromCartItem };
+      return { render, cloudinaryUrl, fromCartItem, editUrl };
     })();
 </script>
