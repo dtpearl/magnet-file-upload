@@ -472,3 +472,13 @@ is the exact change, so the prose only has to say what and why.
   `startCropping` in the core, with one call at the top of the image's
   onload and one reset line in `closeEditModal`; the stylesheet gains a
   `.crop-container` rule in the 769px breakpoint.
+- Deployed (covers the four b5a7791 entries above): pushed to the live
+  theme (nostalgic-neutal-1-0, 135466418259) on 2026-12-15 with
+  `shopify theme push --path theme --store luxmagnetco.myshopify.com
+  --theme 135466418259 --nodelete --allow-live --only snippets/<file>` for
+  photo-upload, photo-upload-styles, photo-upload-core, photo-preview and
+  cart-photo-preview, then `templates/cart.json` the same way with its
+  Custom Liquid setting changed to `{% render 'cart-quantity-control' %}{%
+  render 'cart-photo-preview' %}`. Verified by Admin API checksums against
+  local md5sum. Not pushed: photo-upload-replacement, cart-quantity-control
+  and social-consent, which were already live and unchanged.
