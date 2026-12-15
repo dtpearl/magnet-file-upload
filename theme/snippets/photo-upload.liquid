@@ -1,6 +1,6 @@
 {% comment %}
   Photo Upload - product page
-  Version: 2026-12-17.1
+  Version: 2026-12-17.2
 
   The single line both product templates need:
 
@@ -21,9 +21,9 @@
 
     shape            max_files  magnets  orientation  shape_word
     square                   9        9  no           square
-    rectangle                6        6  yes          rectangular
+    rectangle                6        6  yes          rectangle
     bulk_square              1       45  no           square
-    bulk_rectangle           1       30  yes          rectangular
+    bulk_rectangle           1       30  yes          rectangle
 
   Packs upload a set of photos at a fixed count. Bulk products upload one photo
   and sell it in tiers: each value of the product's "Number of magnets" option is
@@ -56,7 +56,7 @@
     {%- assign has_orientation = true -%}
     {%- assign max_files = 6 -%}
     {%- assign magnets = 6 -%}
-    {%- assign shape_word = 'rectangular' -%}
+    {%- assign shape_word = 'rectangle' -%}
   {%- when 'bulk_square' -%}
     {%- assign is_bulk = true -%}
     {%- assign max_files = 1 -%}
@@ -67,7 +67,7 @@
     {%- assign has_orientation = true -%}
     {%- assign max_files = 1 -%}
     {%- assign magnets = 30 -%}
-    {%- assign shape_word = 'rectangular' -%}
+    {%- assign shape_word = 'rectangle' -%}
 {%- endcase -%}
 
 {%- if is_pack or is_bulk -%}
@@ -239,8 +239,8 @@
         <p class="or-text">or</p>
       </div>
       <button id="custom-upload-button-{{ product.id }}" class="upload-btn">
-        <span class="upload-btn-wide">Choose from camera roll or PC</span>
-        <span class="upload-btn-narrow">Choose from camera roll</span>
+        <span class="upload-btn-wide">Choose from your camera roll or computer</span>
+        <span class="upload-btn-narrow">Choose from your camera roll</span>
       </button>
       <div id="upload-status-{{ product.id }}" class="upload-status" role="alert"></div>
       <div id="file-count-display-{{ product.id }}" class="file-count-display">{% unless is_bulk %}0/{{ max_files }} photos selected{% endunless %}</div>
@@ -291,38 +291,24 @@
     <div id="order-preview-{{ product.id }}" class="order-preview">
       <h3 class="order-preview__title">Your order preview</h3>
       <p class="order-preview__hint">
-        This is how {% if is_bulk %}your magnets{% else %}each magnet{% endif %} will print. The dashed box is the front of the magnet; the photo outside it wraps around the edges. Click {% if is_bulk %}the{% else %}a{% endif %} photo to adjust it.
+        This is how {% if is_bulk %}your magnets{% else %}each magnet{% endif %} will print. Everything inside the dotted line shows on the front; the rest wraps around the edges. Tap {% if is_bulk %}your{% else %}any{% endif %} photo to adjust it.
       </p>
       <div class="order-preview__tiles"></div>
       <p class="order-preview__question">
-        {%- if is_bulk %}Is your photo looking good?{% else %}Are your photos looking good?{% endif -%}
+        {%- if is_bulk %}Happy with how it'll print?{% else %}Happy with how they'll print?{% endif -%}
       </p>
     </div>
 
-    {%- if is_bulk %}
-    <p class="content-subtitle bulk-click-instruction">Click your photo to resize or crop</p>
-    {%- endif %}
     <div class="post-selection-info">
-      {%- if is_bulk %}
-      <div>Your chosen photo has been cropped to fit on {{ shape_word }} magnets.</div>
       <div>
-        The area outside the dotted lines will wrap around the edges of your
-        magnets.
-      </div>
-      <div>Please review before placing your order.</div>
-      {%- else %}
-      <div>
-        Your {{ max_files }} chosen photos have been cropped to fit on {{ shape_word }} magnets.
+        {%- if is_bulk %}We've cropped your photo to fit {{ shape_word }} magnets.
+        {%- else %}We've cropped your {{ max_files }} photos to fit {{ shape_word }} magnets.{% endif %}
       </div>
       <div>
-        The area outside the dotted lines will wrap around the edges of your
-        magnets.
+        Keep faces and important details inside the blue dotted lines. Anything
+        outside them wraps around the edge of the magnet.
       </div>
-      <div>
-        Click any photo to resize or crop. Please review before placing your
-        order.
-      </div>
-      {%- endif %}
+      <div>Tap {% if is_bulk %}your{% else %}any{% endif %} photo to adjust it.</div>
     </div>
 
     <div class="modal-footer">
@@ -335,7 +321,7 @@
         <div class="progress-bar-track">
           <div id="progress-bar-fill" class="progress-bar-fill"></div>
         </div>
-        <span id="progress-text" class="progress-text">Saving{% unless is_bulk %} 0/{{ max_files }}{% endunless %}...</span>
+        <span id="progress-text" class="progress-text">Uploading{% unless is_bulk %} 0/{{ max_files }}{% endunless %}...</span>
       </div>
       <div id="upload-complete" class="upload-complete">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -346,7 +332,7 @@
             d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
           ></path>
         </svg>
-        <p>Photo{% unless is_bulk %}s{% endunless %} confirmed!</p>
+        <p>{% if is_bulk %}Photo confirmed! Add it to your cart when you're ready.{% else %}Photos confirmed! Add them to your cart when you're ready.{% endif %}</p>
       </div>
       {%- comment -%}
         On bulk, remove-one and remove-all reach the same single photo, so both
@@ -354,12 +340,12 @@
       {%- endcomment -%}
       <div id="remove-one-confirm" class="upload-confirm">
         <p class="upload-confirm-text">
-          {%- if is_bulk %}Remove selected photo? This cannot be undone.
-          {%- else %}Remove the highlighted photo? This cannot be undone.{% endif %}
+          {%- if is_bulk %}Remove this photo and choose a different one?
+          {%- else %}Remove this photo? You'll need to choose another to complete your set.{% endif %}
         </p>
         <div class="upload-confirm-actions">
           <button id="remove-one-cancel-btn" class="confirm-cancel-btn">
-            Go back
+            Keep it
           </button>
           <button id="remove-one-confirm-btn" class="confirm-upload-btn">
             Yes, remove
@@ -368,22 +354,22 @@
       </div>
       <div id="remove-all-confirm" class="upload-confirm">
         <p class="upload-confirm-text">
-          {%- if is_bulk %}Remove selected photo? This cannot be undone.
-          {%- else %}Remove all photos? This cannot be undone.{% endif %}
+          {%- if is_bulk %}Remove this photo and choose a different one?
+          {%- else %}Remove all {{ max_files }} photos and start again?{% endif %}
         </p>
         <div class="upload-confirm-actions">
           <button id="remove-all-cancel-btn" class="confirm-cancel-btn">
-            Go back
+            {%- if is_bulk %}Keep it{% else %}Keep them{% endif -%}
           </button>
           <button id="remove-all-confirm-btn" class="confirm-upload-btn">
-            Yes, remove{% unless is_bulk %} all{% endunless %}
+            {%- if is_bulk %}Yes, remove{% else %}Yes, start again{% endif -%}
           </button>
         </div>
       </div>
       {%- comment -%}
         One secondary and one primary button, relabelled by photo-upload-core's
-        render() for the phase: Remove all photos / Confirm photos in the
-        grid, Edit photos / Yes, confirm in the review, Edit photos / Done
+        render() for the phase: Remove all photos / Looks good, continue in
+        the grid, Edit photos / Yes, these are the ones in the review, Edit photos / Done
         once saved. The text here is only the first paint.
       {%- endcomment -%}
       <div class="modal-footer-actions">
@@ -391,7 +377,7 @@
           {%- if is_bulk %}Remove photo{% else %}Remove all photos{% endif -%}
         </button>
         <button id="modal-primary-btn" class="add-to-cart-btn" disabled>
-          Confirm photo{% unless is_bulk %}s{% endunless %}
+          Looks good, continue
         </button>
       </div>
     </div>
@@ -421,14 +407,14 @@
         </div>
       </div>
       <p class="content-subtitle">
-        Position your photo to get the perfect shot
+        Drag to move your photo. Drag a corner to make it bigger or smaller.
       </p>
       <div class="crop-container">
         <img id="image-to-crop" src="" alt="Photo to crop" />
       </div>
       <p class="crop-info">
-        The dashed blue box indicates the safe print area. Content outside this
-        area may be trimmed during printing and magnet construction.
+        Everything inside the dotted line shows on the front of your magnet. The
+        rest wraps around the edges, so keep faces and important details inside.
       </p>
       <div class="crop-controls">
         {%- if has_orientation %}
@@ -487,9 +473,9 @@
         productSelect: "Select photo{% unless is_bulk %}s{% endunless %}",
         productCheck: "Check photo{% unless is_bulk %}s{% endunless %}",
         productConfirmed: "Photo{% unless is_bulk %}s{% endunless %} confirmed",
-        primaryConfirm: "Confirm photo{% unless is_bulk %}s{% endunless %}",
-        primaryYes: "Yes, confirm",
-        primarySaving: "Saving...",
+        primaryConfirm: "Looks good, continue",
+        primaryYes: "{% if is_bulk %}Yes, this is the one{% else %}Yes, these are the ones{% endif %}",
+        primarySaving: "Uploading...",
         primaryDone: "Done",
         secondaryRemove: "{% if is_bulk %}Remove photo{% else %}Remove all photos{% endif %}",
         secondaryEdit: "Edit photo{% unless is_bulk %}s{% endunless %}",
@@ -522,7 +508,7 @@
 <script>
   (function () {
     console.log("[cart-button-control] v2026-11-18.1");
-    const TOOLTIP_MESSAGE = "Please select and confirm your photos first";
+    const TOOLTIP_MESSAGE = "Choose and confirm your photos first";
     // The message above reads as an error on the back of a success.
     const NEXT_PACK_TOOLTIP = "Choose photos for your next pack";
     let packInCart = false;

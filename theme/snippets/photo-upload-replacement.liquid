@@ -1,6 +1,6 @@
 <!--
   Photo Upload - Replacement
-  Version: 2026-09-14.1
+  Version: 2026-12-17.1
   Self-service page for replacing photos on an existing order.
   Self-contained: renders photo-upload-styles and photo-upload-core itself,
   so the page template needs only this one snippet. Its CSS now lives in
@@ -43,9 +43,9 @@
 <div class="replacement-container file-upload-container" data-replacement="true">
   <h2 class="replacement-title">Upload your photos</h2>
   <p class="replacement-subtitle">
-    Click a photo to replace it. Photos marked <strong>Keep</strong> stay as
-    they are. Click <strong>Undo</strong> on a replaced photo to restore the
-    original.
+    Tap a photo to replace it. Photos marked <strong>Keep</strong> stay as
+    they are. Tap <strong>Undo</strong> on a replaced photo to bring the
+    original back.
   </p>
   <div id="replacement-grid" class="replacement-grid"></div>
   <div id="replacement-status" class="replacement-status"></div>
@@ -87,13 +87,13 @@
         <h2 class="modal-title">Crop your photo</h2>
       </div>
     </div>
-    <p class="content-subtitle">Position your photo to get the perfect shot</p>
+    <p class="content-subtitle">Drag to move your photo. Drag a corner to make it bigger or smaller.</p>
     <div class="crop-container">
       <img id="image-to-crop" src="" alt="Photo to crop" />
     </div>
     <p class="crop-info">
-      The dashed blue box indicates the safe print area. Content outside this area
-      may be trimmed during printing and magnet construction.
+      Everything inside the dotted line shows on the front of your magnet. The
+      rest wraps around the edges, so keep faces and important details inside.
     </p>
     <div class="crop-controls">
       <div
@@ -540,7 +540,7 @@
         completeEl.style.display = "block";
       } catch (err) {
         progressEl.style.display = "none";
-        statusEl.textContent = "Upload failed. Please try again.";
+        statusEl.textContent = "Oops, that didn't upload. Give it another go.";
         uploadBtn.disabled = false;
       }
     });

@@ -1,6 +1,6 @@
 <!--
   Photo Upload Styles
-  Version: 2026-12-17.1
+  Version: 2026-12-17.2
   Every CSS rule in the project: the upload modals and cropper, the
   replacement page, and the cart button states. Rendered by photo-upload and
   photo-upload-replacement, which pull it in themselves - there is no paste
@@ -462,12 +462,6 @@
   .select-photos-modal[data-phase="ready"] .post-selection-info {
     display: flex;
   }
-  .bulk-click-instruction {
-    display: none;
-  }
-  .select-photos-modal[data-phase="ready"] .bulk-click-instruction {
-    display: block;
-  }
   /* Order preview: from the review phase on. */
   .order-preview {
     display: none;
@@ -754,11 +748,6 @@
   .processing-text {
     font-size: 14px;
     color: #374151;
-  }
-  .bulk-click-instruction {
-    display: none;
-    margin-top: 16px;
-    margin-bottom: 24px;
   }
   @media (max-width: 768px) {
     .select-photos-modal {

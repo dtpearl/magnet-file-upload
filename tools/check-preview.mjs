@@ -158,7 +158,7 @@ try {
       selectBtn: document.querySelector('.select-photos-button').textContent.trim(),
     };
   });
-  check('preview stays through the confirmed state', r3.previewMode && r3.done === 'Done' && r3.complete === 'Photos confirmed!', JSON.stringify(r3));
+  check('preview stays through the confirmed state', r3.previewMode && r3.done === 'Done' && r3.complete === "Photos confirmed! Add them to your cart when you're ready.", JSON.stringify(r3));
   const loaded = await page.evaluate(async () => {
     const imgs = [...document.querySelectorAll('.order-preview img, .order-preview-mini img')];
     await Promise.all(imgs.map(i => i.complete ? null : new Promise(r => { i.onload = r; i.onerror = r; })));
@@ -204,7 +204,7 @@ try {
       props: Object.keys(Object.fromEntries([...document.querySelectorAll('#test-product-form input[name^="properties["]')].map(i => [i.name, 1]))).length,
     };
   });
-  check('Edit photos returns to the grid with Confirm photos', !e1.previewMode && e1.gridShown && e1.confirmBtn === 'Confirm photos' && e1.secondary === 'Remove all photos', JSON.stringify(e1));
+  check('Edit photos returns to the grid with Looks good, continue', !e1.previewMode && e1.gridShown && e1.confirmBtn === 'Looks good, continue' && e1.secondary === 'Remove all photos', JSON.stringify(e1));
   check('editing after a save re-gates Add to Cart and strips the properties', e1.addDisabled && e1.props === 0 && e1.miniHidden && e1.selectBtn === 'Check photos', JSON.stringify(e1));
   // swap the last photo: remove it, add one
   await page.evaluate(() => { const btns = document.querySelectorAll('.thumbnail-action-btn[title="Remove"]'); btns[btns.length - 1].click(); });

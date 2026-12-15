@@ -482,3 +482,54 @@ is the exact change, so the prose only has to say what and why.
   render 'cart-photo-preview' %}`. Verified by Admin API checksums against
   local md5sum. Not pushed: photo-upload-replacement, cart-quantity-control
   and social-consent, which were already live and unchanged.
+
+### 2026-12-17  (this commit)  Warmer copy: unreadable files, the cropped-set note, the cropper, and the grid's primary button
+
+- Snippets: photo-upload.liquid, photo-upload-core.liquid,
+  photo-upload-styles.liquid, photo-upload-replacement.liquid
+- Blocks: all four shape blocks, photo-upload-core.html,
+  photo-upload-styles.html, photo-upload-replacement.html
+- What changed: the unreadable-file message is now a bold headline and a
+  line of plain words - "Oops, we couldn't open "IMG_7099.HEIC"" / "This
+  one's in a photo format your browser can't read. Save it as a JPEG or
+  PNG and pop it back in. We can't wait to see it on a magnet!" - with a
+  plural form naming the files ("A", "B" and "C"); filenames are inserted
+  as text nodes. The note under the full grid reads "We've cropped your 9
+  photos to fit square magnets." (bulk: "your photo"), "Keep faces and
+  important details inside the blue dotted lines. Anything outside them
+  wraps around the edge of the magnet." and "Tap any photo to adjust it.",
+  which also replaces the bulk-only "Click your photo to resize or crop"
+  line and its two style rules. `shape_word` for rectangles is "rectangle"
+  rather than "rectangular". The grid's primary button is "Looks good,
+  continue" (`primaryConfirm`). The cropper's subtitle is "Drag to move
+  your photo. Drag a corner to make it bigger or smaller." and its note
+  "Everything inside the dotted line shows on the front of your magnet.
+  The rest wraps around the edges, so keep faces and important details
+  inside.", in both the product modal and the replacement page. The order
+  preview's hint uses the same "dotted line" and "Tap" wording.
+  Also in the same pass, agreed one by one: the picker button is "Choose
+  from your camera roll or computer" / "Choose from your camera roll"; the
+  over-limit lines are "Oops, that's 3 photos but there's only room for 1
+  more. Pop in just 1 and you're set." (from empty: "...but this pack
+  takes 6. Pop in up to 6 and you're set.") and the full-pack line "This
+  pack is full. Remove a photo first if you'd like to swap one in." (the
+  chose/dropped distinction is gone, so `addFilesToFileInput` takes one
+  argument again); the remove confirmations read "Remove this photo?
+  You'll need to choose another to complete your set." with Keep it / Yes,
+  remove and "Remove all 9 photos and start again?" with Keep them / Yes,
+  start again (bulk: "Remove this photo and choose a different one?" with
+  Keep it / Yes, remove); the review asks "Happy with how they'll print?"
+  with "Yes, these are the ones" (bulk singular); the save states are
+  "Oops, photo 3 didn't upload. Give it another go." and "Photos confirmed!
+  Add them to your cart when you're ready.", and the progress reverts to
+  "Uploading..." / "Uploading 1 of 6..." - "Saving" dated from the dropped
+  idea of holding the upload until checkout, and the photos do upload at
+  this step; the disabled Add to Cart
+  tooltip is "Choose and confirm your photos first"; the replacement page
+  says "Tap a photo to replace it ... Tap Undo ... to bring the original
+  back." and fails with "Oops, that didn't upload. Give it another go."
+  Kept as they were: the cart line note, the "rectangular" captions and
+  the "Safe Print Area" label.
+- Porting notes: copy only, plus removing the `bulk-click-instruction`
+  paragraph and rules; the skipped-files block in `processNewFiles` is
+  rewritten to build the two-line message from DOM nodes.
