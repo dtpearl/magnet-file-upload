@@ -586,3 +586,7 @@ is the exact change, so the prose only has to say what and why.
   `crop-info--reopened` paragraph and seven labels; the stylesheet the
   `.editing-note`, `.crop-info--reopened` and `.order-preview-cart__edit`
   rules.
+- Deployed: pushed to the live theme on 2026-12-15 with the same
+  `shopify theme push ... --allow-live --only` command for photo-upload,
+  photo-upload-styles, photo-upload-core, photo-preview and
+  cart-photo-preview; verified by Admin API checksums.
