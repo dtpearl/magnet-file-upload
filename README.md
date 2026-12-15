@@ -138,15 +138,19 @@ rendering engine, and cannot simulate a collapsing URL bar — so neither can be
 checked from a desktop browser. **Test these on a physical iPhone once the
 snippets are live:**
 
-1. **Scroll lock.** Scroll a good way down a product page, note the position,
-   open the photo modal. Drag at the top of the grid and again past its bottom —
-   the page behind must not move. **Then close the modal: does the page return to
-   exactly where you were?** This is the likeliest failure and the most visible —
-   `position: fixed` on `<body>` collapses the scroll position, and if the
-   restore doesn't fire the customer is thrown to the top mid-flow. Confirm the
-   page scrolls normally afterwards; if it feels frozen, `position: fixed` wasn't
-   removed. Also try opening the modal right after using the theme's cart drawer,
-   in case both apply a lock.
+1. **Scroll lock.** The page behind the modal must not move, and closing the
+   modal must put the page back where it was. Open a product page and scroll
+   down just a little, so the product title is off the top of the screen but
+   the Select photos button (next to Add to Cart) is still visible. Tap it,
+   add a few photos so the modal can scroll, then swipe up and down inside
+   it, including a hard swipe at the very top and the very bottom: the product
+   page behind must not move. Close the modal. **The page should be exactly
+   where it was, with the title still just off the top.** If it has jumped to
+   the very top, or will not scroll at all, that is the failure. This is the
+   likeliest one: on iOS the modal freezes the page by pinning `<body>` with
+   `position: fixed`, which throws away the scroll position, and the code
+   puts it back on close. Also open the cart drawer, close it, then open the
+   photo modal and repeat, in case both apply a lock.
 2. **`100dvh`.** Scroll slightly so Safari's URL bar collapses, then open the
    modal and scroll to the footer. The Upload button must be reachable, not
    pinned under the bottom toolbar. A small shift as the toolbar collapses is
