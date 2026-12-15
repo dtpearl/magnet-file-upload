@@ -533,3 +533,7 @@ is the exact change, so the prose only has to say what and why.
 - Porting notes: copy only, plus removing the `bulk-click-instruction`
   paragraph and rules; the skipped-files block in `processNewFiles` is
   rewritten to build the two-line message from DOM nodes.
+- Deployed: pushed to the live theme on 2026-12-15 with the same
+  `shopify theme push ... --allow-live --only` command as the previews
+  batch, for photo-upload, photo-upload-styles, photo-upload-core and
+  photo-upload-replacement; verified by Admin API checksums.
