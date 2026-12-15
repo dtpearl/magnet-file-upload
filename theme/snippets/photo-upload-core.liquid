@@ -1,6 +1,6 @@
 <!--
   Photo Upload Core
-  Version: 2026-12-15.1
+  Version: 2026-12-17.1
   Shared JavaScript for photo upload components.
   Include this section after photo-upload-styles and before variant sections.
 
@@ -15,7 +15,7 @@
 />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
 <script>
-  console.log("[photo-upload-core] v2026-12-15.1");
+  console.log("[photo-upload-core] v2026-12-17.1");
   window.PhotoUploader = (function () {
     const SAFE_AREA_PERCENTAGE = 0.9;
     const OUTPUT_MIN_SHORT_SIDE = 2000;
@@ -140,7 +140,14 @@
     // pack-NN/ subfolder each. Derived from the cart rather than stored, so
     // there is nothing to keep in sync; max+1 leaves a numbering hole rather
     // than overwriting when a pack is removed mid-cart.
-    async function resolveUploadTarget() {
+    //
+    // `previous` is the last save made from this modal, if any. A pack saved
+    // and then edited before it reaches the cart is not in /cart.js, so
+    // without it the edit would land on the same pack number - and an
+    // unsigned upload to an existing public id does not overwrite, it keeps
+    // the old photo. Every save is a fresh pack; the form (or, from the
+    // cart, the line) is repointed at it.
+    async function resolveUploadTarget(previous) {
       let sessionId = null;
       let maxPack = 0;
       try {
@@ -157,9 +164,15 @@
       } catch (err) {
         // Test harness or network failure: fresh session beats blocking.
       }
+      if (!sessionId && previous) {
+        sessionId = previous.sessionId;
+      }
       if (!sessionId) {
         sessionId = generateSessionId();
         maxPack = 0;
+      }
+      if (previous && previous.sessionId === sessionId) {
+        maxPack = Math.max(maxPack, previous.packNumber);
       }
       return { sessionId, packNumber: maxPack + 1 };
     }
@@ -250,15 +263,44 @@
       let currentOrientation = "landscape";
       let pendingRemoveIndex = -1;
 
+      // ---- State -----------------------------------------------------
+      // Everything the customer sees is drawn from one phase by render():
+      //   empty      no photos yet
+      //   selecting  some photos, fewer than the set
+      //   ready      the full set, in the editing grid
+      //   review     the order preview, before the save
+      //   saving     uploading to Cloudinary
+      //   confirmed  saved; the preview stays up until Done
+      // The first three follow the photo count while `mode` is "edit"; the
+      // other three are `mode` itself. Labels come from config.labels, one
+      // table built in Liquid so the bulk singular is decided once.
+      let mode = "edit";
+      // { sessionId, packNumber } of the last save. Edits after a save go
+      // to the next number, never over the top of it (an unsigned upload to
+      // an existing public id keeps the old photo).
+      let lastSave = null;
+      let emittedPhase = null;
+      const L = config.labels || {};
+      const phase = () =>
+        mode !== "edit"
+          ? mode
+          : selectedFiles.length === 0
+            ? "empty"
+            : selectedFiles.length < maxFiles
+              ? "selecting"
+              : "ready";
+      const inPreview = (p) =>
+        p === "review" || p === "saving" || p === "confirmed";
+
       const actualFileInput = document.getElementById(
         `actual-file-input-${productId}`,
       );
       const customUploadButton = document.getElementById(
         `custom-upload-button-${productId}`,
       );
-      const removeAllFilesButton = document.getElementById(
-        "remove-all-files-btn",
-      );
+      // Footer: one secondary and one primary button, labelled by phase.
+      const secondaryBtn = document.getElementById("modal-secondary-btn");
+      const primaryBtn = document.getElementById("modal-primary-btn");
       const uploadStatus = document.getElementById(
         `upload-status-${productId}`,
       );
@@ -272,10 +314,6 @@
       const cropCancel = document.getElementById("crop-cancel");
       const cropApply = document.getElementById("crop-apply");
       const cropReset = document.getElementById("crop-reset");
-      const uploadButton = document.getElementById("upload-btn-main");
-      const uploadConfirmEl = document.getElementById("upload-confirm");
-      const confirmUploadBtn = document.getElementById("confirm-upload-btn");
-      const confirmCancelBtn = document.getElementById("confirm-cancel-btn");
       const removeAllConfirmEl = document.getElementById("remove-all-confirm");
       const removeAllConfirmBtn = document.getElementById(
         "remove-all-confirm-btn",
@@ -306,10 +344,18 @@
       const processingTextEl =
         processingIndicator.querySelector(".processing-text");
       const packStatusEl = document.getElementById(`pack-status-${productId}`);
+      const orderPreviewEl = document.getElementById(`order-preview-${productId}`);
+      const miniPreviewEl = document.getElementById(
+        `order-preview-mini-${productId}`,
+      );
+      const cartPreviewEl = document.getElementById(
+        `order-preview-cart-${productId}`,
+      );
 
-      // Captured before the upload path overwrites them; labels differ by variant.
-      const selectPhotosDefaultText = selectPhotosButton.textContent.trim();
-      const uploadButtonDefaultText = uploadButton.textContent.trim();
+      // The product page button's text sits in a span so the icon survives.
+      const selectPhotosLabelEl =
+        selectPhotosButton.querySelector(".select-photos-label") ||
+        selectPhotosButton;
 
       document
         .getElementById(`select-photos-modal-${productId}`)
@@ -416,11 +462,9 @@
 
       customUploadButton.addEventListener("click", () => actualFileInput.click());
 
-      const confirmPanels = [
-        uploadConfirmEl,
-        removeAllConfirmEl,
-        removeOneConfirmEl,
-      ];
+      // The two destructive confirmations. The order review is not one of
+      // these any more: it is a phase, with its own buttons in the footer.
+      const confirmPanels = [removeAllConfirmEl, removeOneConfirmEl];
       const prefersReducedMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
       ).matches;
@@ -449,7 +493,11 @@
         if (open) showConfirm(open, false);
       });
 
-      removeAllFilesButton.addEventListener("click", () => {
+      // Secondary button: "Remove all photos" in the grid, "Edit photos"
+      // from the preview, before or after the save.
+      secondaryBtn.addEventListener("click", () => {
+        const p = phase();
+        if (p === "review" || p === "confirmed") return leaveReview();
         uploadStatus.textContent = "";
         showConfirm(removeAllConfirmEl, true);
       });
@@ -466,36 +514,51 @@
         removeFile(index);
       });
 
-      uploadButton.addEventListener("click", () => {
+      // Primary button: "Confirm photos" opens the review, "Yes, confirm"
+      // saves, "Done" closes. Disabled until the set is full.
+      primaryBtn.addEventListener("click", () => {
+        const p = phase();
         uploadStatus.textContent = "";
-        if (croppedFiles.length < maxFiles) {
-          mediaUploadStatus.textContent = `You have ${croppedFiles.length} chosen photos. Please select exactly ${maxFiles} photos before uploading.`;
-          return;
+        if (p === "ready") {
+          mediaUploadStatus.textContent = "";
+          mode = "review";
+          render();
+          questionEl?.scrollIntoView({
+            block: "nearest",
+            behavior: prefersReducedMotion ? "auto" : "smooth",
+          });
+        } else if (p === "review") {
+          save();
+        } else if (p === "confirmed") {
+          closeModal(`select-photos-modal-${productId}`);
         }
-        mediaUploadStatus.textContent = "";
-        showConfirm(uploadConfirmEl, true);
       });
 
-      confirmCancelBtn.addEventListener("click", () => showConfirm(uploadConfirmEl, false));
+      // Back to the grid from the preview. After a save the saved pack stops
+      // counting: render() reports the phase to the cart button control,
+      // which gates Add to Cart and strips the form's properties, so nothing
+      // can carry a superseded pack. Confirming again runs the same save
+      // onto a fresh pack number - the process a later edit from the cart
+      // will share, with the cart line repointed instead of the form.
+      function leaveReview() {
+        mode = "edit";
+        render();
+      }
 
-      confirmUploadBtn.addEventListener("click", async () => {
-        showConfirm(uploadConfirmEl, false);
-        uploadButton.disabled = true;
-        uploadButton.textContent = "Uploading...";
-        removeAllFilesButton.style.display = "none";
+      async function save() {
+        mode = "saving";
+        render();
         mediaUploadStatus.textContent = "";
-        uploadProgressEl.classList.add("active");
         progressBarFill.style.display = "block";
         progressBarFill.style.width = "0%";
-        uploadCompleteEl.classList.remove("active");
 
-        const { sessionId, packNumber } = await resolveUploadTarget();
+        const { sessionId, packNumber } = await resolveUploadTarget(lastSave);
         let uploadedCount = 0;
         let hasError = false;
 
         for (let index = 0; index < croppedFiles.length; index++) {
           try {
-            progressText.textContent = `Uploading ${index + 1} of ${croppedFiles.length}...`;
+            progressText.textContent = `Saving ${index + 1} of ${croppedFiles.length}...`;
             progressBarFill.style.width = `${(index / croppedFiles.length) * 100}%`;
             const fileName = `${packFolder(packNumber)}/${String(index + 1).padStart(2, "0")}`;
             await uploadToCloudinary(croppedFiles[index], fileName, sessionId);
@@ -508,35 +571,16 @@
         }
 
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        uploadProgressEl.classList.remove("active");
 
         if (hasError) {
-          mediaUploadStatus.textContent = `Upload failed on photo ${uploadedCount + 1}. Please try again.`;
-          uploadButton.disabled = false;
-          uploadButton.textContent = "Upload";
-          if (selectedFiles.length > 0)
-            removeAllFilesButton.style.display = "block";
+          mediaUploadStatus.textContent = `Something went wrong saving photo ${uploadedCount + 1}. Please try again.`;
+          mode = "review";
         } else {
-          uploadCompleteEl.classList.add("active");
-          uploadButton.textContent = "Done";
-          uploadButton.disabled = false;
-          selectPhotosButton.textContent = "Photos uploaded";
-          document.dispatchEvent(
-            new CustomEvent("photosUploaded", {
-              detail: {
-                sessionId,
-                productId,
-                variant,
-                photoCount: maxFiles,
-                magnetsPerUnit,
-                packNumber,
-              },
-            }),
-          );
-          uploadButton.onclick = () =>
-            closeModal(`select-photos-modal-${productId}`);
+          lastSave = { sessionId, packNumber };
+          mode = "confirmed";
         }
-      });
+        render();
+      }
 
       // Both ways in - the picker and the drop zone - land here, so the
       // over-limit message is the same for both. The whole batch is refused
@@ -623,6 +667,39 @@
         });
       }
 
+      // The crop container hugs the photo: Cropper sizes itself to its
+      // parent, so a fixed-height, full-width parent put a small photo
+      // between grey bars. The box is sized from the photo's shape before
+      // Cropper is built and again on resize (Cropper then re-fits):
+      // landscape gets the stylesheet's height and the width that needs,
+      // capped at the modal's width; portrait gets a taller box, up to
+      // 1.4x that height or three quarters of the viewport, so its long
+      // side is not squeezed into a landscape height - which left a phone
+      // photo under Cropper's 200px floor. Cleared on close.
+      const cropContainer = imageToCrop.parentElement;
+      function fitCropContainer() {
+        if (!cropContainer || !imageToCrop.naturalWidth) return;
+        cropContainer.style.width = "";
+        cropContainer.style.height = "";
+        const maxW = cropContainer.clientWidth;
+        const baseH = cropContainer.clientHeight;
+        const ratio = imageToCrop.naturalWidth / imageToCrop.naturalHeight;
+        const maxH =
+          ratio >= 1
+            ? baseH
+            : Math.min(Math.round(baseH * 1.4), Math.round(window.innerHeight * 0.75));
+        const w = Math.min(maxW, Math.round(maxH * ratio));
+        cropContainer.style.width = `${w}px`;
+        cropContainer.style.height = `${Math.round(w / ratio)}px`;
+        // The box is a flex item and would be squeezed back down in a short
+        // viewport, leaving Cropper's canvas smaller than its box. Hold the
+        // size; the modal scrolls instead.
+        cropContainer.style.flexShrink = "0";
+      }
+      window.addEventListener("resize", () => {
+        if (currentCropperInstance) fitCropContainer();
+      });
+
       function startCropping(index) {
         uploadStatus.textContent = "";
         currentCropIndex = index;
@@ -635,6 +712,7 @@
         const objectUrl = URL.createObjectURL(file);
 
         imageToCrop.onload = function () {
+          fitCropContainer();
           currentCropperInstance = new Cropper(imageToCrop, {
             aspectRatio: ratio,
             viewMode: 1,
@@ -715,24 +793,206 @@
         const cropModal = document.getElementById("edit-photos-modal");
         cropModal.classList.remove("active");
         imageToCrop.src = "";
+        if (cropContainer) {
+          cropContainer.style.width = "";
+          cropContainer.style.height = "";
+          cropContainer.style.flexShrink = "";
+        }
         currentCropIndex = -1;
         closeModal("edit-photos-modal");
         processThumbnails();
+        render();
       }
 
-      function updateUploadUI() {
-        fileCountDisplay.textContent = `${selectedFiles.length}/${maxFiles} photos selected`;
-        const ready = selectedFiles.length === maxFiles;
-        document.querySelector(".remove-all-files-btn").style.display =
-          selectedFiles.length === 0 ? "none" : "block";
-        uploadArea.style.display = ready ? "none" : "flex";
+      // Order preview: the crops drawn as the magnets they become. One
+      // object URL per crop blob, kept for as long as that blob is in the
+      // set, so the large and small previews can share it and a re-crop
+      // (a new blob) gets a new URL while the old one is released.
+      const previewUrls = new Map();
+      function previewPhotos() {
+        const live = new Set(croppedFiles);
+        previewUrls.forEach((url, blob) => {
+          if (!live.has(blob)) {
+            URL.revokeObjectURL(url);
+            previewUrls.delete(blob);
+          }
+        });
+        return croppedFiles.map((blob, i) => {
+          if (!previewUrls.has(blob)) {
+            previewUrls.set(blob, URL.createObjectURL(blob));
+          }
+          return {
+            src: previewUrls.get(blob),
+            orientation: hasOrientation ? cropOrientations[i] : undefined,
+          };
+        });
+      }
+      function renderPreviewInto(root, tilesSelector, size, onTileClick) {
+        if (!root || !window.PhotoPreview) return;
+        const tiles = root.querySelector(tilesSelector);
+        if (!tiles) return;
+        window.PhotoPreview.render(tiles, {
+          variant,
+          photos: previewPhotos(),
+          magnetsPerUnit: currentMagnetsPerUnit(),
+          size,
+          onTileClick,
+        });
+      }
+      // A tile in the modal's preview opens the cropper for that photo.
+      // Before the save the preview stays up behind the cropper and redraws
+      // on apply (closeEditModal renders); after the save it is an edit like
+      // any other, so the pack stops counting first and the customer
+      // confirms again from the grid.
+      function editFromPreview(index) {
+        if (index < 0 || index >= selectedFiles.length) return;
+        if (phase() === "confirmed") leaveReview();
+        openModal("edit-photos-modal");
+        startCropping(index);
+      }
+      // Bulk tiers can change after the photo is in; the badge follows the
+      // product form's chosen variant the same way the properties do.
+      function currentMagnetsPerUnit() {
+        const form = document.querySelector(".product-form, form[action*='/cart/add']");
+        const idInput = form && form.querySelector("[name='id']");
+        const tiersEl = document.querySelector(".bulk-tier-note[data-tiers]");
+        if (idInput && tiersEl) {
+          try {
+            const tiers = JSON.parse(tiersEl.dataset.tiers || "{}");
+            const tier = tiers[idInput.value];
+            if (tier && tier.magnets) return tier.magnets;
+          } catch (err) {
+            /* fall through */
+          }
+        }
+        return magnetsPerUnit;
+      }
+      // Packs of this product already in the cart, drawn from Cloudinary.
+      async function refreshCartPreviews() {
+        if (!cartPreviewEl || !window.PhotoPreview) return;
+        let items = [];
+        try {
+          const cart = await fetch("/cart.js", {
+            headers: { Accept: "application/json" },
+          }).then((r) => r.json());
+          items = (cart.items || []).filter(
+            (item) => String(item.product_id) === String(productId),
+          );
+        } catch (err) {
+          items = [];
+        }
+        const packs = items
+          .map((item) => ({
+            item,
+            data: window.PhotoPreview.fromCartItem(item, 300),
+          }))
+          .filter((p) => p.data);
+        const root = cartPreviewEl.querySelector(".order-preview-cart__packs");
+        root.innerHTML = "";
+        packs.forEach((p, i) => {
+          const wrap = document.createElement("div");
+          wrap.className = "order-preview-cart__pack";
+          if (packs.length > 1) {
+            const label = document.createElement("p");
+            label.className = "order-preview-cart__label";
+            label.textContent = `Pack ${i + 1} of ${packs.length}`;
+            wrap.appendChild(label);
+          }
+          const tiles = document.createElement("div");
+          wrap.appendChild(tiles);
+          window.PhotoPreview.render(tiles, { ...p.data, size: "small" });
+          root.appendChild(wrap);
+        });
+        cartPreviewEl.hidden = packs.length === 0;
+      }
+      refreshCartPreviews();
+
+      const modalTitleEl = selectPhotosModal.querySelector(".modal-title");
+      const questionEl = orderPreviewEl
+        ? orderPreviewEl.querySelector(".order-preview__question")
+        : null;
+
+      // The one place the UI is written. Called after any change to the
+      // photos or the mode; cheap and idempotent. Sections show and hide
+      // through the data-phase attribute (photo-upload-styles), labels come
+      // from the table, and the cart button control is told the phase.
+      function render(extra) {
+        const p = phase();
+        const count = selectedFiles.length;
+        const choosing = p === "empty" || p === "selecting";
+
+        selectPhotosModal.dataset.phase = p;
+        if (modalTitleEl) {
+          modalTitleEl.textContent = choosing ? L.titleSelect : L.titleCheck;
+        }
+        fileCountDisplay.textContent = `${count}/${maxFiles} photos selected`;
         // Some photos in, more to come: the drop zone shrinks to a line and
         // the count takes the headline. Styled by .upload-area.has-photos.
-        uploadArea.classList.toggle("has-photos", selectedFiles.length > 0 && !ready);
-        document.querySelector(".post-selection-info").style.display = ready ? "flex" : "none";
-        const bulkClickInstruction = document.querySelector(".bulk-click-instruction");
-        if (bulkClickInstruction) bulkClickInstruction.style.display = ready ? "block" : "none";
-        uploadButton.disabled = !ready;
+        uploadArea.classList.toggle("has-photos", p === "selecting");
+        uploadProgressEl.classList.toggle("active", p === "saving");
+        uploadCompleteEl.classList.toggle("active", p === "confirmed");
+
+        secondaryBtn.textContent =
+          p === "review" || p === "confirmed" ? L.secondaryEdit : L.secondaryRemove;
+        secondaryBtn.hidden = p === "empty" || p === "saving";
+        primaryBtn.textContent =
+          { review: L.primaryYes, saving: L.primarySaving, confirmed: L.primaryDone }[p] ||
+          L.primaryConfirm;
+        primaryBtn.disabled = p === "saving" || choosing;
+
+        // The product page button says what the modal needs next.
+        selectPhotosLabelEl.textContent =
+          p === "confirmed"
+            ? L.productConfirmed
+            : choosing
+              ? L.productSelect
+              : L.productCheck;
+
+        if (inPreview(p)) {
+          renderPreviewInto(
+            orderPreviewEl,
+            ".order-preview__tiles",
+            "large",
+            editFromPreview,
+          );
+        } else if (p === "ready") {
+          // The grid may have been rebuilt while hidden behind the preview,
+          // when its tiles measured 0x0 and got no outline. Draw once it has
+          // laid out again.
+          requestAnimationFrame(() => handleSafeAreaOverlay());
+        }
+        if (miniPreviewEl) {
+          miniPreviewEl.hidden = p !== "confirmed";
+          if (p === "confirmed") {
+            renderPreviewInto(miniPreviewEl, ".order-preview-mini__tiles", "small");
+          } else {
+            const tiles = miniPreviewEl.querySelector(".order-preview-mini__tiles");
+            if (tiles) tiles.innerHTML = "";
+          }
+        }
+        emitState(p, extra);
+      }
+
+      // The cart button control keeps no state of its own: it is told the
+      // phase and writes the line item properties on "confirmed" (with the
+      // save) or strips them on anything else. Sent when the phase changes,
+      // or when `extra` carries something new (the post-add reset).
+      function emitState(p, extra) {
+        if (p === emittedPhase && !extra) return;
+        emittedPhase = p;
+        document.dispatchEvent(
+          new CustomEvent("photosState", {
+            detail: {
+              productId,
+              phase: p,
+              variant,
+              photoCount: maxFiles,
+              magnetsPerUnit,
+              save: p === "confirmed" ? lastSave : null,
+              ...(extra || {}),
+            },
+          }),
+        );
       }
 
       async function compressImage(
@@ -863,7 +1123,7 @@
             "Please save as JPEG or PNG and try again.";
         }
         processThumbnails();
-        updateUploadUI();
+        render();
       }
 
       function processThumbnails() {
@@ -1040,7 +1300,7 @@
         if (hasOrientation) cropOrientations.splice(index, 1);
         if (selectedFiles.length === 0) actualFileInput.value = "";
         processThumbnails();
-        updateUploadUI();
+        render();
       }
 
       function removeAllFiles() {
@@ -1049,7 +1309,7 @@
         cropOrientations = [];
         actualFileInput.value = "";
         processThumbnails();
-        updateUploadUI();
+        render();
       }
 
       // Back to the opening state for the next pack. Fired after add to cart,
@@ -1062,25 +1322,18 @@
         clearPendingRemove();
         confirmPanels.forEach((panel) => panel.classList.remove("active"));
         footerActionsEl.style.display = "flex";
-        uploadCompleteEl.classList.remove("active");
-        uploadProgressEl.classList.remove("active");
         uploadStatus.textContent = "";
         mediaUploadStatus.textContent = "";
-        // The success path sets .onclick on top of the click listener, so
-        // uncleared the button both re-opens the panel and closes the modal.
-        uploadButton.onclick = null;
-        uploadButton.textContent = uploadButtonDefaultText;
-        selectPhotosButton.textContent = selectPhotosDefaultText;
+        mode = "edit";
         processThumbnails();
-        updateUploadUI();
-        // Everything above silently undoes the upload's visible signs.
+        // `added` tells the cart button control a pack is now in the cart.
+        render({ added: true });
+        // The pack just added now shows under "In your cart".
+        refreshCartPreviews();
+        // Everything above silently undoes the save's visible signs.
         setPackStatus(true);
         console.log(
           "[photo-upload-core] resetUploader: pack added to cart, uploader ready for the next one",
-        );
-        // cart-button-control re-gates the buttons and strips the properties.
-        document.dispatchEvent(
-          new CustomEvent("photosReset", { detail: { productId } }),
         );
       }
 

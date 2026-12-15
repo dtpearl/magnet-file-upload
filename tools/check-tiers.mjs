@@ -9,7 +9,7 @@
 //   - pack products are untouched: no note, fixed magnets per unit
 //   - in the cart, pack and bulk lines lock and a plain product keeps its stepper
 //
-// The upload itself is not driven - the core's photosUploaded event is
+// The upload itself is not driven - the core's photosState event is
 // dispatched with the detail it would carry - so nothing touches Cloudinary.
 //
 //   npm run check-tiers
@@ -52,7 +52,7 @@ try {
     props: Object.fromEntries([...document.querySelectorAll('#test-product-form input[name^="properties["]')].map(i => [i.name.slice(11, -1), i.value])),
     addDisabled: document.querySelector('button[name="add"]').disabled,
   }));
-  const upload = (detail) => page.evaluate(d => document.dispatchEvent(new CustomEvent('photosUploaded', { detail: d })), detail);
+  const upload = (detail) => page.evaluate(d => document.dispatchEvent(new CustomEvent('photosState', { detail: { ...d, phase: 'confirmed', save: { sessionId: d.sessionId, packNumber: d.packNumber } } })), detail);
 
   await page.goto(`${BASE}/bulk-rectangle`);
   let s = await read();
@@ -82,7 +82,7 @@ try {
   s = await read();
   check('submit rewrites properties from the form state', s.props._magnets_per_unit === '60', JSON.stringify(s.props));
 
-  await page.evaluate(() => document.dispatchEvent(new CustomEvent('photosReset', { detail: { productId: 'bulk-rect-test' } })));
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('photosState', { detail: { productId: 'bulk-rect-test', phase: 'empty', added: true } })));
   s = await read();
   check('reset strips properties and re-locks', Object.keys(s.props).length === 0 && s.addDisabled === true, JSON.stringify(s));
 
@@ -99,7 +99,7 @@ try {
   check('pack page has no tier note and keeps 9 magnets',
     p.note === false && p.props._magnets_per_unit === '9' && p.props.Photos === '9 photos, one set per pack', JSON.stringify(p));
 
-  await page.goto(`${BASE}/cart`);
+  await page.goto(`${BASE}/cart`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => [...document.querySelectorAll('quantity-input')].every(q => q.hasAttribute('data-cart-qty-checked')), null, { timeout: 5000 });
   const c = await page.evaluate(() => [...document.querySelectorAll('quantity-input')].map(q => ({
     verdict: q.getAttribute('data-cart-qty-checked'),

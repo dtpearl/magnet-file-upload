@@ -1,6 +1,6 @@
 {% comment %}
   Photo Upload - product page
-  Version: 2026-12-15.1
+  Version: 2026-12-17.1
 
   The single line both product templates need:
 
@@ -38,6 +38,7 @@
     photo-upload-replacement -> the replacement page section
 {% endcomment %}
 {% render 'photo-upload-styles' %}
+{% render 'photo-preview' %}
 {% render 'photo-upload-core' %}
 
 {%- assign shape = product.metafields.custom.image_uploader_shape -%}
@@ -117,7 +118,7 @@
     id="select-photos-button-{{ product.id }}"
     onclick="PhotoUploader.openModal('select-photos-modal-{{ product.id }}')"
   >
-    Select photo{% unless is_bulk %}s{% endunless %}
+    <span class="select-photos-label">Select photo{% unless is_bulk %}s{% endunless %}</span>
     <svg
       xmlns="http://www.w3.org/2000/svg"
       fill="none"
@@ -152,7 +153,7 @@
     </p>
     {%- else %}
     <p class="pack-status-note">
-      One photo set per upload. Want more than one set? Just add them to your
+      One photo set per pack. Want more than one set? Just add them to your
       cart one set at a time.
     </p>
     {%- endif %}
@@ -166,6 +167,30 @@
       choose photos to start another.
       {%- endif %}
     </p>
+  </div>
+  {%- comment -%}
+    Two previews, both filled by photo-upload-core with the photo-preview
+    renderer. The first is the pack just confirmed and not yet in the cart;
+    it opens the modal (in its preview state) for a larger look. The second
+    is every pack of this product already in the cart, read from /cart.js
+    and drawn from Cloudinary, so a customer who comes back sees what they
+    uploaded. Both sit directly above the social consent checkbox and Add to
+    Cart.
+  {%- endcomment -%}
+  <div id="order-preview-mini-{{ product.id }}" class="order-preview-mini" hidden>
+    <p class="order-preview-mini__title">Your order preview</p>
+    <div class="order-preview-mini__tiles"></div>
+    <button
+      type="button"
+      class="order-preview-mini__view"
+      onclick="PhotoUploader.openModal('select-photos-modal-{{ product.id }}')"
+    >
+      View larger
+    </button>
+  </div>
+  <div id="order-preview-cart-{{ product.id }}" class="order-preview-cart" hidden>
+    <p class="order-preview-mini__title">In your cart</p>
+    <div class="order-preview-cart__packs"></div>
   </div>
 </div>
 
@@ -189,6 +214,10 @@
   <div class="modal-content">
     <div class="modal-header">
       <div class="modal-title-container">
+        {%- comment -%}
+          Written by photo-upload-core's render() from the labels table below:
+          "Select" while photos are still being added, "Check" from the full set on.
+        {%- endcomment -%}
         <h2 class="modal-title">Select your photo{% unless is_bulk %}s{% endunless %}</h2>
       </div>
     </div>
@@ -210,8 +239,8 @@
         <p class="or-text">or</p>
       </div>
       <button id="custom-upload-button-{{ product.id }}" class="upload-btn">
-        <span class="upload-btn-wide">Upload from camera roll or PC</span>
-        <span class="upload-btn-narrow">Upload from camera roll</span>
+        <span class="upload-btn-wide">Choose from camera roll or PC</span>
+        <span class="upload-btn-narrow">Choose from camera roll</span>
       </button>
       <div id="upload-status-{{ product.id }}" class="upload-status" role="alert"></div>
       <div id="file-count-display-{{ product.id }}" class="file-count-display">{% unless is_bulk %}0/{{ max_files }} photos selected{% endunless %}</div>
@@ -251,6 +280,25 @@
 
     <div class="main-thumbnail-container{% if is_bulk %} single-image{% endif %}"></div>
 
+    {%- comment -%}
+      Shown in place of the editing grid from the review phase on (Confirm
+      photos), and kept through the save and the confirmed state, so the last
+      thing they see before closing is what will print. Shown by data-phase
+      on the modal; filled by photo-upload-core. The question under the tiles
+      shows in the review phase, where the footer reads Edit photos / Yes,
+      confirm.
+    {%- endcomment -%}
+    <div id="order-preview-{{ product.id }}" class="order-preview">
+      <h3 class="order-preview__title">Your order preview</h3>
+      <p class="order-preview__hint">
+        This is how {% if is_bulk %}your magnets{% else %}each magnet{% endif %} will print. The dashed box is the front of the magnet; the photo outside it wraps around the edges. Click {% if is_bulk %}the{% else %}a{% endif %} photo to adjust it.
+      </p>
+      <div class="order-preview__tiles"></div>
+      <p class="order-preview__question">
+        {%- if is_bulk %}Is your photo looking good?{% else %}Are your photos looking good?{% endif -%}
+      </p>
+    </div>
+
     {%- if is_bulk %}
     <p class="content-subtitle bulk-click-instruction">Click your photo to resize or crop</p>
     {%- endif %}
@@ -287,7 +335,7 @@
         <div class="progress-bar-track">
           <div id="progress-bar-fill" class="progress-bar-fill"></div>
         </div>
-        <span id="progress-text" class="progress-text">Uploading{% unless is_bulk %} 0/{{ max_files }}{% endunless %}...</span>
+        <span id="progress-text" class="progress-text">Saving{% unless is_bulk %} 0/{{ max_files }}{% endunless %}...</span>
       </div>
       <div id="upload-complete" class="upload-complete">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -298,7 +346,7 @@
             d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
           ></path>
         </svg>
-        <p>Photo{% unless is_bulk %}s{% endunless %} uploaded successfully!</p>
+        <p>Photo{% unless is_bulk %}s{% endunless %} confirmed!</p>
       </div>
       {%- comment -%}
         On bulk, remove-one and remove-all reach the same single photo, so both
@@ -332,26 +380,18 @@
           </button>
         </div>
       </div>
-      <div id="upload-confirm" class="upload-confirm">
-        <p class="upload-confirm-text">
-          {%- if is_bulk %}Is your photo looking good? Once uploaded it cannot be changed.
-          {%- else %}Are your photos looking good? Once uploaded they cannot be changed.{% endif %}
-        </p>
-        <div class="upload-confirm-actions">
-          <button id="confirm-cancel-btn" class="confirm-cancel-btn">
-            Go back
-          </button>
-          <button id="confirm-upload-btn" class="confirm-upload-btn">
-            Yes, upload
-          </button>
-        </div>
-      </div>
+      {%- comment -%}
+        One secondary and one primary button, relabelled by photo-upload-core's
+        render() for the phase: Remove all photos / Confirm photos in the
+        grid, Edit photos / Yes, confirm in the review, Edit photos / Done
+        once saved. The text here is only the first paint.
+      {%- endcomment -%}
       <div class="modal-footer-actions">
-        <button id="remove-all-files-btn" class="remove-all-files-btn">
-          {%- if is_bulk %}Remove photo{% else %}Remove all files{% endif -%}
+        <button id="modal-secondary-btn" class="modal-secondary-btn" hidden>
+          {%- if is_bulk %}Remove photo{% else %}Remove all photos{% endif -%}
         </button>
-        <button id="upload-btn-main" class="add-to-cart-btn" disabled>
-          Upload
+        <button id="modal-primary-btn" class="add-to-cart-btn" disabled>
+          Confirm photo{% unless is_bulk %}s{% endunless %}
         </button>
       </div>
     </div>
@@ -440,6 +480,20 @@
       productId: "{{ product.id }}",
       maxFiles: {{ max_files }},
       magnetsPerUnit: {{ selected_magnets }},
+      // Every label the core writes, in one place. Bulk is singular.
+      labels: {
+        titleSelect: "Select your photo{% unless is_bulk %}s{% endunless %}",
+        titleCheck: "Check your photo{% unless is_bulk %}s{% endunless %}",
+        productSelect: "Select photo{% unless is_bulk %}s{% endunless %}",
+        productCheck: "Check photo{% unless is_bulk %}s{% endunless %}",
+        productConfirmed: "Photo{% unless is_bulk %}s{% endunless %} confirmed",
+        primaryConfirm: "Confirm photo{% unless is_bulk %}s{% endunless %}",
+        primaryYes: "Yes, confirm",
+        primarySaving: "Saving...",
+        primaryDone: "Done",
+        secondaryRemove: "{% if is_bulk %}Remove photo{% else %}Remove all photos{% endif %}",
+        secondaryEdit: "Edit photo{% unless is_bulk %}s{% endunless %}",
+      },
       {%- if has_orientation %}
       landscapeRatio: PhotoUploader.RECTANGLE_RATIO,
       portraitRatio: 1 / PhotoUploader.RECTANGLE_RATIO,
@@ -468,7 +522,7 @@
 <script>
   (function () {
     console.log("[cart-button-control] v2026-11-18.1");
-    const TOOLTIP_MESSAGE = "Please select and upload your photos first";
+    const TOOLTIP_MESSAGE = "Please select and confirm your photos first";
     // The message above reads as an error on the back of a success.
     const NEXT_PACK_TOOLTIP = "Choose photos for your next pack";
     let packInCart = false;
@@ -594,12 +648,6 @@
         );
       }
 
-      // Listen for photos uploaded event
-      document.addEventListener("photosUploaded", function (e) {
-        gateButtons(false);
-        uploaded = e.detail || {};
-        writeProperties(productFormOf());
-      });
 
       // Dawn fires change on the form's id field when the variant changes,
       // and publishes variantChange where pub/sub exists. Either way the note
@@ -630,9 +678,7 @@
 
       // Without stripping these, the next add to cart carries the PREVIOUS
       // pack's session - wrong photos on an order that looks entirely valid.
-      document.addEventListener("photosReset", function () {
-        // Only fires after a successful add, so a pack is now in the cart.
-        packInCart = true;
+      const stripProperties = () => {
         uploaded = null;
         gateButtons(true);
         const productForm =
@@ -646,6 +692,28 @@
           "_pack_number",
           "Photos",
         ].forEach((name) => removeHiddenProperty(productForm, name));
+      };
+      // The core reports its phase (photosState). "confirmed" carries the
+      // save and opens the buttons with the properties written; any other
+      // phase - still choosing, editing after a save, or reset after add to
+      // cart (`added`) - means no pack may reach the form.
+      document.addEventListener("photosState", function (e) {
+        const d = e.detail || {};
+        if (d.added) packInCart = true;
+        if (d.phase === "confirmed" && d.save) {
+          uploaded = {
+            sessionId: d.save.sessionId,
+            packNumber: d.save.packNumber,
+            productId: d.productId,
+            variant: d.variant,
+            photoCount: d.photoCount,
+            magnetsPerUnit: d.magnetsPerUnit,
+          };
+          gateButtons(false);
+          writeProperties(productFormOf());
+        } else {
+          stripProperties();
+        }
       });
     };
 

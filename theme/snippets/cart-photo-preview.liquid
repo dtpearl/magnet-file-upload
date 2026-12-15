@@ -1,0 +1,135 @@
+{% comment %}
+  Cart Photo Preview
+  Version: 2026-12-16.1
+  Cart page: under each magnet line, the photos as they will print, so the
+  customer checks them here before pressing Checkout. Products without photos
+  are left alone.
+
+  Add to the cart template's Custom Liquid section, next to the quantity
+  control:
+
+      {% render 'cart-quantity-control' %}{% render 'cart-photo-preview' %}
+
+  Reads the same /cart.js the quantity control reads and maps line items to
+  rows by position, the same way; the rows are Dawn's <tr class="cart-item">
+  inside <cart-items>, and the preview goes at the end of the row's
+  .cart-item__details cell, under the name and the "Photos" property. Dawn
+  re-renders the rows after any cart change, so an observer re-applies.
+
+  The images come from Cloudinary by the session id, pack number and photo
+  count on the line, resized for display; see photo-preview for the URL.
+  Nothing here can change the photos. Until editing from the cart exists,
+  the note tells the customer the one thing they can do: remove the pack and
+  add a new one.
+{% endcomment %}
+{% render 'photo-preview' %}
+<style>
+  .cart-photo-preview {
+    margin-top: 12px;
+  }
+  .cart-photo-preview .photo-preview__caption {
+    text-align: left;
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .cart-photo-preview__note {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #4b5563;
+  }
+</style>
+<script>
+  (function () {
+    console.log("[cart-photo-preview] v2026-12-16.1");
+    const DONE_ATTR = "data-cart-photo-preview";
+
+    function cartItemsRoot() {
+      return (
+        document.querySelector("cart-items") ||
+        document.querySelector(".cart-items") ||
+        document.getElementById("main-cart-items")
+      );
+    }
+
+    function rows(root) {
+      const trs = Array.from(root.querySelectorAll("tr.cart-item"));
+      return trs.length ? trs : Array.from(root.querySelectorAll(".cart-item"));
+    }
+
+    function markAll(list, verdict) {
+      list.forEach((el) => el.setAttribute(DONE_ATTR, verdict));
+    }
+
+    async function apply() {
+      const root = cartItemsRoot();
+      if (!root || !window.PhotoPreview) return;
+      const found = rows(root);
+      if (!found.length || found.every((el) => el.hasAttribute(DONE_ATTR))) {
+        return;
+      }
+
+      let items = null;
+      try {
+        const cart = await fetch("/cart.js", {
+          headers: { Accept: "application/json" },
+        }).then((r) => r.json());
+        items = cart.items || [];
+      } catch (err) {
+        console.warn("[cart-photo-preview] /cart.js failed, no previews", err);
+        markAll(found, "unknown");
+        return;
+      }
+
+      // Position is the mapping, as in cart-quantity-control: /cart.js lists
+      // the lines in render order.
+      const current = rows(root);
+      if (current.length !== items.length) {
+        console.warn(
+          `[cart-photo-preview] ${current.length} rows vs ${items.length} line items - no previews`,
+        );
+        markAll(current, "mismatch");
+        return;
+      }
+
+      current.forEach((row, i) => {
+        const data = window.PhotoPreview.fromCartItem(items[i], 240);
+        row.setAttribute(DONE_ATTR, data ? "shown" : "none");
+        if (!data) return;
+        if (row.querySelector(".cart-photo-preview")) return;
+        const cell = row.querySelector(".cart-item__details") || row;
+        const box = document.createElement("div");
+        box.className = "cart-photo-preview";
+        const tiles = document.createElement("div");
+        box.appendChild(tiles);
+        window.PhotoPreview.render(tiles, { ...data, size: "small" });
+        const note = document.createElement("p");
+        note.className = "cart-photo-preview__note";
+        note.textContent =
+          "Check these before you check out. To change a photo, remove this pack and add a new one.";
+        box.appendChild(note);
+        cell.appendChild(box);
+      });
+    }
+
+    function watch() {
+      const root = cartItemsRoot();
+      if (!root) return;
+      // Our own insertion re-triggers this; apply() returns early once every
+      // row is marked, so it settles rather than looping.
+      const observer = new MutationObserver(() => apply());
+      observer.observe(root, { childList: true, subtree: true });
+    }
+
+    function start() {
+      apply();
+      watch();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", start);
+    } else {
+      start();
+    }
+  })();
+</script>

@@ -312,3 +312,163 @@ is the exact change, so the prose only has to say what and why.
   stylesheet replace `.upload-area.dragover` with the two `drag-active`
   rules, replace the `.upload-status` and `.upload-status:empty` rules, and
   add `.upload-status` to the 18px list in the 769px breakpoint.
+
+### 2026-12-15  (this commit)  Stop saying "upload" before checkout
+
+- Snippets: photo-upload.liquid, photo-upload-core.liquid
+- Blocks: all four shape blocks, photo-upload-core.html
+- What changed: the customer is about to be able to see and change their
+  photos from the cart until they check out, so the modal no longer talks
+  about uploading, which from now on is reserved for the checkout step.
+  The modal heading reads "Select your photos" while the set is being built
+  and "Check your photos" once it is complete; both strings sit on the
+  heading as `data-title-select` and `data-title-check` (bulk singular set
+  in Liquid) and `updateUploadUI` swaps them. The picker button is "Choose
+  from camera roll or PC" / "Choose from camera roll". The footer buttons
+  are "Remove all photos" and "Confirm photos" ("Confirm photo" on bulk);
+  the confirmation asks only "Are your photos looking good?" with "Yes,
+  confirm", and the "Once uploaded they cannot be changed" sentence is
+  gone from the modal - it belongs at checkout once cart editing exists.
+  Progress reads "Saving 1 of 6...", the button "Saving...", success
+  "Photos confirmed!", failure "Something went wrong saving photo N. Please
+  try again." (and the button returns to its default label rather than a
+  literal "Upload"). The product page button becomes "Photos confirmed",
+  the disabled Add to Cart tooltip "Please select and confirm your photos
+  first", and the pack note "One photo set per pack". Element ids, classes
+  and the `photosUploaded` event are unchanged. The replacement page is
+  post-order and keeps its upload wording.
+- Porting notes: copy only, plus the two data attributes on the heading and
+  the `modalTitleEl` block at the top of `updateUploadUI` in
+  photo-upload-core.html, and the version stamps.
+
+### 2026-12-16  (this commit)  Order previews in the modal, beside Add to Cart, and in the cart
+
+- Snippets: photo-preview.liquid (new), cart-photo-preview.liquid (new),
+  photo-upload.liquid, photo-upload-core.liquid, photo-upload-styles.liquid
+- Blocks: none for the two new snippets (newer than the port, like
+  social-consent); the changes to the three existing snippets would land in
+  all four shape blocks, photo-upload-core.html and photo-upload-styles.html
+- What changed: the customer now sees what will print at three points.
+  `photo-preview` is one renderer, standalone CSS and JS on
+  `window.PhotoPreview`: one tile per magnet at the magnet's physical ratio
+  showing the whole crop, with the printed face marked by the same dashed
+  blue box and shaded wrap margin the editing grid draws (pure CSS, inset
+  by (55-50)/2/55 on squares and (83-78)/2/83 by (59-54)/2/59 on
+  rectangles), orientation from the crop or from the image's own pixels,
+  and on bulk one tile carrying the tier's "x 45" badge. The tiles sit in square cells on the editing grid's own
+  column rule (200px minimum, 260px on touch, one 320px column on bulk), so
+  the preview keeps the rows the customer arranged the set in; the small
+  size is a fixed three-up miniature of the same sheet. `cloudinaryUrl` builds a resized delivery URL for a pack
+  slot and `fromCartItem` turns a /cart.js line into a preview from its
+  `_session_id`, `_pack_number`, `_photo_count` and the variant= in
+  `_replacement_url`.
+  In the modal, "Confirm photos" now sets `preview-mode` on the modal: the
+  editing grid and its notes are hidden (`!important`, because
+  `updateUploadUI` sets their display inline) and the `order-preview` block
+  shows the tiles under "Your order preview" with the confirmation question
+  below; "Go back" restores the grid, "Yes, confirm" saves with the preview
+  still showing, and the "confirmed" state keeps it until Done. That state
+  also offers "Edit photos" (`edit-photos-btn`, own class beside the
+  remove button's styling, toggled with the hidden attribute): back to the
+  grid, the saved pack stops counting - `photosEditing` makes the cart
+  button control gate Add to Cart and strip the form's properties - and
+  confirming again runs the same save, which now lands on a fresh pack:
+  `resolveUploadTarget` takes the modal's last save and never reuses its
+  number, because an unsigned upload to an existing public id keeps the old
+  photo rather than replacing it. The form is repointed by the usual
+  `photosUploaded`. A later edit from the cart is the same save with the
+  cart line repointed instead of the form.
+  Each tile in the modal's preview is a button (`onTileClick` on the
+  renderer) that opens the cropper for that photo: before the save the
+  preview stays up and `closeEditModal` redraws it on apply, with the
+  confirmation question still showing; after the save it goes through
+  `startEditing` first, so the pack stops counting and the customer
+  confirms again from the grid. Leaving preview mode redraws the grid's
+  outlines, which a rebuild while hidden had measured at 0x0. The product
+  page button follows the state:
+  "Select photos" while the set is short, "Check photos" once it is full
+  and not yet confirmed, "Photos confirmed" after the save.
+  On the product page, two boxes sit under the pack note, directly above the
+  social consent checkbox and Add to Cart: "Your order preview" (the pack
+  just confirmed, small tiles, a "View larger" link that opens the modal)
+  and "In your cart" (every pack of this product in /cart.js, drawn from
+  Cloudinary, refreshed after add to cart so the pack moves from the first
+  box to the second).
+  On the cart page, `cart-photo-preview` maps /cart.js lines to Dawn's
+  `tr.cart-item` rows by position, as cart-quantity-control does, and
+  appends the tiles and a note ("Check these before you check out. To change
+  a photo, remove this pack and add a new one.") to each photo line's
+  `.cart-item__details`; a MutationObserver re-applies after Dawn re-renders
+  the rows. New call site: the cart template's Custom Liquid section becomes
+  `{% render 'cart-quantity-control' %}{% render 'cart-photo-preview' %}`.
+- Harness: the cart route now renders Dawn-shaped rows and both cart
+  snippets; the cart fixture carries product ids and the photo properties
+  of a real session (order #1011) so the tiles render locally;
+  `npm run check-preview` drives all of the above in headless Chromium with
+  the Cloudinary upload endpoint intercepted. check-tiers waits on
+  DOMContentLoaded rather than load, since the cart page now fetches images.
+- Porting notes: the new snippets have no block form; a Custom Liquid block
+  would simply be each file's contents. In the shape blocks add the
+  `order-preview` div after the thumbnail grid and the two product-page
+  boxes after `pack-status`, and render photo-preview before the core. The
+  core gains the preview helpers above `updateUploadUI`, the three element
+  lookups, the preview-mode calls in the confirm, cancel, success and reset
+  paths, and `refreshCartPreviews()` on init and reset. The stylesheet gains
+  the `.order-preview*` rules before `.post-selection-info` and two sizes
+  in the 769px breakpoint.
+
+### 2026-12-17  (this commit)  One phase, one render, one event, two footer buttons
+
+- Snippets: photo-upload-core.liquid, photo-upload.liquid, photo-upload-styles.liquid
+- Blocks: photo-upload-core.html, all four shape blocks, photo-upload-styles.html
+- What changed: the modal's state was implied by a class, four flags and
+  label swaps in a dozen places, with three events keeping the cart button
+  control's own copy in step. It is now one named phase - empty, selecting,
+  ready, review, saving, confirmed - and one `render()` that writes every
+  label, button, section and preview from it. `mode` holds review, saving
+  and confirmed; the first three phases follow the photo count. The phase
+  goes on the modal as `data-phase` and the stylesheet decides which
+  sections show (upload area, grid, post-selection notes, order preview,
+  the question under it), replacing the inline display writes and the
+  `!important` rules. Labels are one table passed to `PhotoUploader.init`
+  as `labels`, built in Liquid so the bulk singular is decided once; the
+  product page button's text now sits in a `.select-photos-label` span so
+  its icon survives the rewrite.
+  The footer is two buttons relabelled by phase: `modal-secondary-btn`
+  (Remove all photos in the grid, Edit photos in the review and confirmed
+  phases) and `modal-primary-btn` (Confirm photos, Yes, confirm, Saving...,
+  Done). The separate `upload-confirm` panel, its "Go back" and "Yes,
+  confirm" buttons and the `edit-photos-btn` are gone: the review is a
+  phase, not a confirmation panel, and "Go back" is "Edit photos". The
+  remove-one and remove-all confirmations keep their panels and buttons.
+  The three events (`photosUploaded`, `photosEditing`, `photosReset`) are
+  one `photosState` event carrying the phase and, on confirmed, the save;
+  the cart button control writes the properties on confirmed and strips
+  them on anything else, with `added` on the post-add reset marking that a
+  pack is in the cart. check-tiers dispatches the new event.
+- Porting notes: this is a rewrite of the modal's state handling in the
+  core (`init` from the state block through `render`, `save`,
+  `leaveReview`, `editFromPreview` and `resetUploader`), the footer and
+  labels in each shape block, the `photosState` listener in the cart button
+  control, and the phase rules in the stylesheet. Port it as a whole or not
+  at all.
+
+### 2026-12-17  (this commit)  Crop container hugs the photo and keeps a desktop floor
+
+- Snippets: photo-upload-core.liquid, photo-upload-styles.liquid
+- Blocks: photo-upload-core.html, photo-upload-styles.html
+- What changed: the cropper's container was full width at a fixed 500px
+  that flex shrank to the 240px phone floor on a laptop's 650-700px of
+  viewport, so a photo sat small between grey bars with the crop box on
+  top of it. The core now sizes `.crop-container` from the photo's shape
+  before Cropper is built and on resize, clearing it on close: landscape
+  takes the stylesheet's height and the width that needs (capped at the
+  modal width); portrait takes a taller box, up to 1.4x that height or
+  three quarters of the viewport, so a phone photo is not squeezed under
+  Cropper's 200px minimum width. From 769px the
+  height is `min(500px, 64vh)` with a 400px floor, and the modal scrolls
+  for the rest. check-layout fails a desktop crop under 400px.
+- Porting notes: `fitCropContainer` and its resize listener sit above
+  `startCropping` in the core, with one call at the top of the image's
+  onload and one reset line in `closeEditModal`; the stylesheet gains a
+  `.crop-container` rule in the 769px breakpoint.

@@ -115,25 +115,40 @@ export async function renderVariant(key) {
   });
 }
 
+// The cart template carries both cart snippets in one Custom Liquid section
+// above the items. The rows below follow Dawn's main-cart-items markup as far
+// as the snippets read it: <cart-items> holding <tr class="cart-item"> rows
+// with a .cart-item__details cell (name, then one .product-option per
+// visible property) and a quantity-input in the quantity cell.
 export async function renderCart() {
-  const body = await engine.renderFile('cart-quantity-control', { cart: CART });
+  const body = (await engine.renderFile('cart-quantity-control', { cart: CART }))
+    + (await engine.renderFile('cart-photo-preview', { cart: CART }));
+  const rows = CART.items.map(i => `
+        <tr class="cart-item">
+          <td class="cart-item__media" style="width:72px;vertical-align:top">
+            <div style="width:64px;height:64px;background:#e3d9cf;border-radius:6px"></div>
+          </td>
+          <td class="cart-item__details" style="vertical-align:top;padding:0 12px">
+            <a class="cart-item__name" style="font-weight:700">${i.title}</a>
+            ${i.properties.Photos ? `<div class="product-option" style="font-size:13px">Photos: ${i.properties.Photos}</div>` : ''}
+          </td>
+          <td class="cart-item__quantity" style="vertical-align:top;width:140px">
+            <quantity-input class="quantity" style="display:block">
+              <button name="minus" type="button">-</button>
+              <input class="quantity__input" type="number" value="${i.quantity}" min="0" />
+              <button name="plus" type="button">+</button>
+            </quantity-input>
+          </td>
+        </tr>`).join('');
   return page({
     title: 'Cart - Liquid harness',
     nav: nav(),
-    note: `Cart snippet, inside a <code>.cart-items</code> root with <code>/cart.js</code>
-           served from the fixtures, so the lock really runs. The stepper is hidden on every line item that carries
-           <code>_photo_count</code> - packs and bulk bundles alike; products without
-           photos keep theirs.`,
-    body: body + '<div class="cart-items">' + CART.items.map(i => `
-      <div style="border:1px solid #e5e7eb;border-radius:8px;padding:12px;margin:8px 0">
-        <strong>${i.title}</strong> - _photo_count: ${i.properties._photo_count ?? '(none)'},
-        _magnets_per_unit: ${i.properties._magnets_per_unit ?? '(none)'}
-        <quantity-input class="quantity" style="display:block;margin-top:8px">
-          <button name="minus" type="button">-</button>
-          <input class="quantity__input" type="number" value="${i.quantity}" min="0" />
-          <button name="plus" type="button">+</button>
-        </quantity-input>
-      </div>`).join('') + '</div>',
+    note: `Both cart snippets, above Dawn-shaped rows, with <code>/cart.js</code>
+           served from the fixtures. The stepper is hidden on every line that carries
+           <code>_photo_count</code>; products without photos keep theirs. The photo previews
+           load from Cloudinary for the real session in the fixture, so they need the network.`,
+    body: body + `<cart-items><table class="cart-items" style="width:100%;border-collapse:separate;border-spacing:0 12px">
+      <tbody>${rows}</tbody></table></cart-items>`,
   });
 }
 

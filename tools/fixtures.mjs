@@ -83,13 +83,26 @@ export function productFor(key) {
   return product;
 }
 
-// Cart line items for the quantity-control snippet. It gates on the
-// _photo_count property written by the cart button control: present means a
-// photo line (pack or bulk) and the stepper is replaced by a fixed number.
+// Cart line items, as /cart.js returns them. The quantity-control snippet
+// gates on the _photo_count property written by the cart button control:
+// present means a photo line (pack or bulk) and the stepper is replaced by a
+// fixed number. The photo previews (cart-photo-preview, and "In your cart" on
+// the product page) read _session_id, _pack_number and the variant= in
+// _replacement_url, and fetch the photos from Cloudinary. The session below
+// is a real one from order #1011 (2026-12-15, two rectangle packs), the only
+// way to see real tiles locally; its photos are public at those URLs anyway.
+// product_id matches VARIANTS.rectangle so the product page finds the lines.
+export const PHOTO_SESSION = '20261215-1035-Y7C17Y';
+const replacementUrl = (variant) =>
+  `https://luxmagnetco.com/pages/upload-your-photos?session=${PHOTO_SESSION}&product=rect-test&variant=${variant}`;
 export const CART = {
   items: [
-    { key: 'pack1', title: 'Test Square Magnet', quantity: 1, properties: { _photo_count: '9', _magnets_per_unit: '9' } },
-    { key: 'bulk1', title: 'Test Bulk Magnet - 60 magnets', quantity: 1, properties: { _photo_count: '1', _magnets_per_unit: '60' } },
-    { key: 'plain', title: 'A Product With No Photos', quantity: 2, properties: {} },
+    { key: 'pack1', product_id: 'rect-test', title: 'Test Rectangle Magnet', quantity: 1,
+      properties: { _session_id: PHOTO_SESSION, _pack_number: '1', _photo_count: '6', _magnets_per_unit: '6',
+                    _replacement_url: replacementUrl('rectangle'), Photos: '6 photos, one set per pack' } },
+    { key: 'bulk1', product_id: 'bulk-rect-test', title: 'Test Bulk Magnet - 60 magnets', quantity: 1,
+      properties: { _session_id: PHOTO_SESSION, _pack_number: '2', _photo_count: '1', _magnets_per_unit: '60',
+                    _replacement_url: replacementUrl('bulk-rectangle'), Photos: '1 photo, printed on 60 magnets' } },
+    { key: 'plain', product_id: 'plain-test', title: 'A Product With No Photos', quantity: 2, properties: {} },
   ],
 };

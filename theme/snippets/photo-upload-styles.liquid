@@ -1,6 +1,6 @@
 <!--
   Photo Upload Styles
-  Version: 2026-12-15.1
+  Version: 2026-12-17.1
   Every CSS rule in the project: the upload modals and cropper, the
   replacement page, and the cart button states. Rendered by photo-upload and
   photo-upload-replacement, which pull it in themselves - there is no paste
@@ -449,6 +449,109 @@
     font-weight: 700;
     margin-right: 6px;
   }
+  /* Which sections show is decided here, from the data-phase attribute
+     photo-upload-core's render() sets on the modal (empty, selecting,
+     ready, review, saving, confirmed). Nothing is written inline, so a
+     phase change is one attribute. */
+  .select-photos-modal:is([data-phase="ready"], [data-phase="review"], [data-phase="saving"], [data-phase="confirmed"]) .upload-area {
+    display: none;
+  }
+  .select-photos-modal:is([data-phase="review"], [data-phase="saving"], [data-phase="confirmed"]) .main-thumbnail-container {
+    display: none;
+  }
+  .select-photos-modal[data-phase="ready"] .post-selection-info {
+    display: flex;
+  }
+  .bulk-click-instruction {
+    display: none;
+  }
+  .select-photos-modal[data-phase="ready"] .bulk-click-instruction {
+    display: block;
+  }
+  /* Order preview: from the review phase on. */
+  .order-preview {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    margin-top: 24px;
+  }
+  .select-photos-modal:is([data-phase="review"], [data-phase="saving"], [data-phase="confirmed"]) .order-preview {
+    display: flex;
+  }
+  .order-preview__question {
+    display: none;
+    font-size: 14px;
+    color: #374151;
+    text-align: center;
+    margin: 16px 0 0;
+  }
+  .select-photos-modal[data-phase="review"] .order-preview__question {
+    display: block;
+  }
+  .order-preview__title {
+    font-size: 22px;
+    font-weight: 700;
+    color: #374151;
+    margin: 0 0 4px;
+  }
+  .order-preview__hint {
+    font-size: 14px;
+    color: #4b5563;
+    text-align: center;
+    margin: 0 0 16px;
+    max-width: 480px;
+  }
+  .order-preview__tiles {
+    width: 100%;
+  }
+  /* Product page: the confirmed pack, and packs already in the cart. Same
+     width as the pack note and the social consent checkbox below them. */
+  .order-preview-mini,
+  .order-preview-cart {
+    width: 100%;
+    max-width: 440px;
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid #d6cec6;
+    border-radius: 8px;
+    color: #374151;
+  }
+  .order-preview-mini[hidden],
+  .order-preview-cart[hidden] {
+    display: none;
+  }
+  .order-preview-mini__title {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .order-preview-mini .photo-preview__caption,
+  .order-preview-cart .photo-preview__caption {
+    text-align: left;
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .order-preview-mini__view {
+    background: none;
+    border: none;
+    padding: 0;
+    margin-top: 8px;
+    font: inherit;
+    font-size: 14px;
+    color: #374151;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .order-preview-cart__pack + .order-preview-cart__pack {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e3d9cf;
+  }
+  .order-preview-cart__label {
+    margin: 0 0 4px;
+    font-size: 13px;
+  }
   .post-selection-info {
     display: none;
     flex-direction: column;
@@ -480,7 +583,7 @@
     justify-content: center;
     width: 100%;
   }
-  .remove-all-files-btn, .confirm-cancel-btn {
+  .modal-secondary-btn, .confirm-cancel-btn {
     background-color: transparent;
     color: #374151;
     padding: 8px 24px;
@@ -494,8 +597,9 @@
     cursor: pointer;
     transition: all 0.2s;
   }
-  .remove-all-files-btn { display: none; }
-  .remove-all-files-btn:hover, .confirm-cancel-btn:hover {
+  /* Hidden by render() in the empty and saving phases. */
+  .modal-secondary-btn[hidden] { display: none; }
+  .modal-secondary-btn:hover, .confirm-cancel-btn:hover {
     background-color: #6b7280;
     color: white;
     border-color: #6b7280;
@@ -625,7 +729,7 @@
     outline: 2px solid #fff;
     outline-offset: 2px;
   }
-  .remove-all-files-btn:focus-visible,
+  .modal-secondary-btn:focus-visible,
   .confirm-cancel-btn:focus-visible,
   .add-to-cart-btn:focus-visible,
   .confirm-upload-btn:focus-visible,
@@ -796,6 +900,7 @@
     .progress-text,
     .upload-complete p,
     .upload-confirm-text,
+    .order-preview__question,
     .processing-text,
     .upload-status {
       font-size: 18px;
@@ -812,12 +917,26 @@
     .upload-area.has-photos .file-count-display {
       font-size: 26px;
     }
+    /* A laptop's 650-700px of viewport squeezed the 500px cropper to its
+       240px phone floor, with the crop box on top of a photo too small to
+       judge. Size it to the viewport and hold a desktop floor; the modal
+       scrolls for the rest. */
+    .crop-container {
+      height: min(500px, 64vh);
+      min-height: 400px;
+    }
+    .order-preview__title {
+      font-size: 26px;
+    }
+    .order-preview__hint {
+      font-size: 16px;
+    }
     .upload-area.has-photos .upload-text h3,
     .upload-area.has-photos .upload-text .or-text {
       font-size: 18px;
     }
     .upload-btn,
-    .remove-all-files-btn,
+    .modal-secondary-btn,
     .confirm-cancel-btn,
     .add-to-cart-btn,
     .confirm-upload-btn {
@@ -851,13 +970,13 @@
     }
     .crop-button,
     .upload-btn,
-    .remove-all-files-btn,
+    .modal-secondary-btn,
     .confirm-cancel-btn,
     .add-to-cart-btn,
     .confirm-upload-btn {
       min-height: 44px;
     }
-    .remove-all-files-btn,
+    .modal-secondary-btn,
     .confirm-cancel-btn,
     .add-to-cart-btn,
     .confirm-upload-btn {

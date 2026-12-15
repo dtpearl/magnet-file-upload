@@ -1,0 +1,307 @@
+<!--
+  Photo Preview
+  Version: 2026-12-16.1
+  Renders a set of photos the way they will print: one tile per magnet in
+  the magnet's own shape, showing the whole crop with the printed face marked
+  by the same dashed box the editing grid draws - the photo outside it wraps
+  around the magnet's edges. One renderer, three places:
+
+    - the modal's order preview at the confirmation step  (photo-upload-core)
+    - the small preview beside Add to Cart                 (photo-upload-core)
+    - the thumbnails on each cart line                     (cart-photo-preview)
+
+  Standalone: its own CSS and JS, no dependency on photo-upload-styles or
+  photo-upload-core, so the cart page can carry it without the big sheet.
+  Rendered by photo-upload and cart-photo-preview themselves; safe to render
+  twice on one page (the script guards on window.PhotoPreview).
+
+  API (window.PhotoPreview):
+
+    render(container, { variant, photos, magnetsPerUnit, size, onTileClick })
+      variant        square | rectangle | bulk-square | bulk-rectangle
+      photos         [{ src, orientation? }] - orientation is landscape |
+                     portrait for rectangles; omitted, it is read from the
+                     image's own dimensions once loaded
+      magnetsPerUnit on bulk, the tier's magnet count for the "x 45" badge
+      size           "large" (modal) | "small" (product page, cart)
+      onTileClick    optional (index) => void; with it, each tile is a button
+                     (the modal uses it to open the cropper for that photo)
+
+    cloudinaryUrl(session, pack, index, width)
+      the print file for slot `index` (1-based) of pack `pack`, resized to
+      `width` for display. Originals are untouched; this is a delivery
+      transformation.
+
+    fromCartItem(item, width)
+      { variant, photos, magnetsPerUnit } for a /cart.js line item that
+      carries the photo properties, or null for any other line.
+-->
+<style>
+  .photo-preview {
+    width: 100%;
+    color: #374151;
+  }
+  /* The layout is the editing grid's: square cells, so portrait and
+     landscape magnets take the same footprint and a set keeps the rows the
+     customer just arranged it in. The large size copies
+     .main-thumbnail-container's column rule (and its touch variant) so the
+     preview has the same number of columns as the grid it replaces; the
+     small size is a fixed three-up miniature of the same sheet. */
+  .photo-preview__tiles {
+    display: grid;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+  }
+  .photo-preview--large .photo-preview__tiles {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  }
+  @media (hover: none) {
+    .photo-preview--large .photo-preview__tiles {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    }
+  }
+  .photo-preview--large.photo-preview--single .photo-preview__tiles {
+    grid-template-columns: minmax(0, 320px);
+  }
+  .photo-preview--small .photo-preview__tiles {
+    --cell: 72px;
+    grid-template-columns: repeat(3, var(--cell));
+    justify-content: start;
+    gap: 8px;
+  }
+  .photo-preview--small.photo-preview--single .photo-preview__tiles {
+    --cell: 96px;
+    grid-template-columns: var(--cell);
+  }
+  .photo-preview__cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+  }
+  /* The tile is the whole crop at the magnet's physical ratio (55x55mm
+     square, 83x59mm rectangle, wrap included), as the editing grid shows it.
+     The dashed box inside marks the printed face (50x50, 78x54): the photo
+     outside it wraps around the edges, shaded as in the grid. Orientation
+     and shape come from data attributes so one rule set serves every
+     variant. Square and landscape tiles fill the cell's width; a portrait
+     tile fills its height, which at 59:83 is a landscape tile on end. */
+  .photo-preview__tile {
+    position: relative;
+    overflow: hidden;
+    border-radius: 6px;
+    background: #e3d9cf;
+    box-shadow: 0 1px 2px rgba(55, 65, 81, 0.25), 0 2px 8px rgba(55, 65, 81, 0.12);
+    width: 100%;
+    --face: 1 / 1;
+    --inset-x: 4.545%;
+    --inset-y: 4.545%;
+    aspect-ratio: var(--face);
+  }
+  .photo-preview__tile[data-face="square"] {
+    --face: 55 / 55;
+    --inset-x: 4.545%;  /* (55 - 50) / 2 / 55 */
+    --inset-y: 4.545%;
+  }
+  .photo-preview__tile[data-face="landscape"] {
+    --face: 83 / 59;
+    --inset-x: 3.012%;  /* (83 - 78) / 2 / 83 */
+    --inset-y: 4.237%;  /* (59 - 54) / 2 / 59 */
+  }
+  .photo-preview__tile[data-face="portrait"] {
+    --face: 59 / 83;
+    --inset-x: 4.237%;
+    --inset-y: 3.012%;
+    width: calc(100% * 59 / 83);
+  }
+  /* Same look as .safe-area-overlay in the editing grid: a dashed blue box
+     with the wrap margin outside it shaded. The shade is the box's shadow,
+     clipped by the tile. */
+  .photo-preview__safe {
+    position: absolute;
+    left: var(--inset-x);
+    right: var(--inset-x);
+    top: var(--inset-y);
+    bottom: var(--inset-y);
+    border: 2px dashed rgba(0, 120, 255, 0.8);
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+  .photo-preview--small .photo-preview__safe {
+    border-width: 1px;
+  }
+  .photo-preview__tile[role="button"] {
+    cursor: pointer;
+    transition: box-shadow 0.2s, transform 0.2s;
+  }
+  .photo-preview__tile[role="button"]:hover,
+  .photo-preview__tile[role="button"]:focus-visible {
+    box-shadow: 0 0 0 3px #95887a, 0 2px 8px rgba(55, 65, 81, 0.2);
+    outline: none;
+  }
+  .photo-preview__tile img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  /* Bulk: one photo, many magnets. One tile with the count on it. */
+  .photo-preview__badge {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(55, 65, 81, 0.85);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .photo-preview--large .photo-preview__badge {
+    font-size: 14px;
+    padding: 4px 12px;
+  }
+  .photo-preview__caption {
+    margin: 10px 0 0;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .photo-preview--large .photo-preview__caption {
+    font-size: 16px;
+  }
+</style>
+<script>
+  window.PhotoPreview =
+    window.PhotoPreview ||
+    (function () {
+      const CLOUDINARY_BASE =
+        "https://res.cloudinary.com/djzc7ih0g/image/upload";
+      const SHAPES = {
+        square: { square: true, bulk: false, word: "square" },
+        rectangle: { square: false, bulk: false, word: "rectangular" },
+        "bulk-square": { square: true, bulk: true, word: "square" },
+        "bulk-rectangle": { square: false, bulk: true, word: "rectangular" },
+      };
+
+      const pad2 = (n) => String(n).padStart(2, "0");
+
+      function cloudinaryUrl(session, pack, index, width) {
+        const w = Math.max(1, Math.round(width || 400));
+        return (
+          `${CLOUDINARY_BASE}/c_limit,w_${w},q_auto,f_auto/` +
+          `shopify_uploads/${session}/pack-${pad2(pack)}/${pad2(index)}.jpg`
+        );
+      }
+
+      // A /cart.js line carries everything needed except the shape, which
+      // the replacement link names in its variant= parameter.
+      function fromCartItem(item, width) {
+        const p = (item && item.properties) || {};
+        const session = p._session_id;
+        const pack = Number(p._pack_number);
+        const count = Number(p._photo_count);
+        if (!session || !pack || !count) return null;
+        let variant = null;
+        try {
+          variant = new URL(p._replacement_url).searchParams.get("variant");
+        } catch (err) {
+          /* no link, no shape */
+        }
+        if (!SHAPES[variant]) return null;
+        const photos = [];
+        for (let i = 1; i <= count; i++) {
+          photos.push({ src: cloudinaryUrl(session, pack, i, width) });
+        }
+        return {
+          variant,
+          photos,
+          magnetsPerUnit: Number(p._magnets_per_unit) || count,
+        };
+      }
+
+      function caption(shape, photos, magnetsPerUnit) {
+        if (shape.bulk) {
+          return `1 photo on ${magnetsPerUnit} ${shape.word} magnets`;
+        }
+        return `${photos.length} ${shape.word} magnet${photos.length === 1 ? "" : "s"}`;
+      }
+
+      function render(container, opts) {
+        const { variant, photos, magnetsPerUnit, size, onTileClick } = opts;
+        const shape = SHAPES[variant];
+        if (!container || !shape || !photos || !photos.length) return;
+        container.innerHTML = "";
+        container.classList.remove("photo-preview--large", "photo-preview--small", "photo-preview--single");
+        container.classList.add(
+          "photo-preview",
+          size === "large" ? "photo-preview--large" : "photo-preview--small",
+        );
+        if (shape.bulk) container.classList.add("photo-preview--single");
+
+        const tiles = document.createElement("div");
+        tiles.className = "photo-preview__tiles";
+        photos.forEach((photo, i) => {
+          const cell = document.createElement("div");
+          cell.className = "photo-preview__cell";
+          const tile = document.createElement("div");
+          tile.className = "photo-preview__tile";
+          const img = document.createElement("img");
+          img.alt = shape.bulk ? "Your photo" : `Photo ${i + 1}`;
+          img.decoding = "async";
+          if (shape.square) {
+            tile.dataset.face = "square";
+          } else if (photo.orientation) {
+            tile.dataset.face = photo.orientation;
+          } else {
+            // Unknown until the image loads: read it from the pixels.
+            tile.dataset.face = "landscape";
+            img.addEventListener("load", () => {
+              tile.dataset.face =
+                img.naturalWidth >= img.naturalHeight ? "landscape" : "portrait";
+            });
+          }
+          img.src = photo.src;
+          tile.appendChild(img);
+          const safe = document.createElement("div");
+          safe.className = "photo-preview__safe";
+          tile.appendChild(safe);
+          if (typeof onTileClick === "function") {
+            tile.setAttribute("role", "button");
+            tile.tabIndex = 0;
+            tile.setAttribute("aria-label", `Edit ${img.alt.toLowerCase()}`);
+            tile.addEventListener("click", () => onTileClick(i));
+            tile.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onTileClick(i);
+              }
+            });
+          }
+          if (shape.bulk) {
+            const badge = document.createElement("span");
+            badge.className = "photo-preview__badge";
+            badge.textContent = `× ${magnetsPerUnit}`;
+            tile.appendChild(badge);
+          }
+          cell.appendChild(tile);
+          tiles.appendChild(cell);
+        });
+        container.appendChild(tiles);
+
+        const cap = document.createElement("p");
+        cap.className = "photo-preview__caption";
+        cap.textContent = caption(shape, photos, magnetsPerUnit);
+        container.appendChild(cap);
+      }
+
+      return { render, cloudinaryUrl, fromCartItem };
+    })();
+</script>

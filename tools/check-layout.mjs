@@ -140,7 +140,7 @@ for (const variant of ['square', 'rectangle']) {
         const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
         return k.getBoundingClientRect().height > lh * 1.6 + pad;
       }).map(k => k.textContent.trim());
-      const PROD = ['thumbnail-action-btn','close-btn','remove-all-files-btn','add-to-cart-btn',
+      const PROD = ['thumbnail-action-btn','close-btn','modal-secondary-btn','add-to-cart-btn',
                     'upload-btn','crop-button','confirm-cancel-btn','confirm-upload-btn'];
       const small = [];
       document.querySelectorAll('button').forEach(el => {
@@ -194,6 +194,8 @@ for (const variant of ['square', 'rectangle']) {
     if (m.tile < min)             { fail(v.n, `tile ${m.tile}px below ${min}px minimum`); bad = true; }
     if (chained)                  { fail(v.n, 'page scrolled behind the open modal'); bad = true; }
     if (crop !== null && crop < 200) { fail(v.n, `crop container collapsed to ${crop}px`); bad = true; }
+    // Desktop keeps a floor a photo can be judged in; phones scroll at 240.
+    if (crop !== null && !m.touch && crop < 400) { fail(v.n, `crop container only ${crop}px on desktop`); bad = true; }
     if (errors.length)            { fail(v.n, `JS error: ${errors[0]}`); bad = true; }
     if (!bad) console.log(`    ok    ${v.n.padEnd(22)} ${m.cols} col  tile ${String(m.tile).padStart(3)}px  crop ${crop}px`);
 

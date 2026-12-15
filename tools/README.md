@@ -20,9 +20,10 @@ than assuming it.
 | `npm run drift` | Unified diff of what the snippets render versus the frozen `custom-liquid/` blocks. |
 | `npm run check` | Drives the real upload flow across 10 viewports in headless Chromium. |
 | `npm run check-tiers` | Bulk tiers and the cart lock: the right numbers reach the line item. Headless Chromium. |
+| `npm run check-preview` | Order previews in the modal, beside Add to Cart and on the cart page. Headless Chromium; the cart cases fetch a real session's photos from Cloudinary. Screenshots in `.preview-shots/`. |
 | `npm run build` | Writes static HTML to `../dist/`. |
 | `npm run setup-libs` | One-off, Linux only: fetches Chromium's shared libraries without root. |
-| `npm run deploy` | Pushes the five snippets to a Shopify theme. |
+| `npm run deploy` | Pushes the snippets listed in `deploy.mjs` to a Shopify theme. |
 
 `npm run dev` re-renders on every request, so there is no build step and no
 second copy of the markup to keep in step — which is what `custom-liquid/test.html`
@@ -129,7 +130,7 @@ Then, from `tools/`:
 
 ### Two flags the script fixes for you
 
-`--only` limits the upload to our five snippets, and `--nodelete` stops remote
+`--only` limits the upload to the snippets listed in `deploy.mjs`, and `--nodelete` stops remote
 files being removed. The first matters more than it looks: a bare
 `shopify theme push` uploads the **whole** local directory over the remote
 theme, and this directory holds only snippets — so without `--only` it would
@@ -146,8 +147,8 @@ used to clicking through a warning on every deploy is how you miss the one that
 matters.
 
 So `npm run deploy` creates those three folders, empty, before it pushes. They
-change nothing about what gets uploaded — `--only` still limits that to the
-five snippets — and git doesn't track empty folders, so they never show up in a
+change nothing about what gets uploaded — `--only` still limits that to
+the listed snippets — and git doesn't track empty folders, so they never show up in a
 commit. Delete them whenever; the next deploy puts them back.
 
 They are one more reason never to run a bare `shopify theme push` from

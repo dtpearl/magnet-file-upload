@@ -1,4 +1,4 @@
-// Pushes this project's five snippets to a Shopify theme.
+// Pushes this project's snippets (the list below) to a Shopify theme.
 //
 //   npm run deploy                    pick a theme from a list (safest)
 //   npm run deploy -- --theme 12345   push to a theme by id or name
@@ -7,7 +7,7 @@
 //
 // Two flags are fixed and not overridable:
 //
-//   --only      limits the upload to our five snippets. This matters more than
+//   --only      limits the upload to the snippets listed below. This matters more than
 //               it looks: a bare `theme push` uploads the whole local directory
 //               over the remote theme, and this directory holds only snippets,
 //               so without --only it would wipe every template, section and
@@ -22,7 +22,7 @@
 //   a theme directory. Do you want to proceed?" Answering yes is harmless, but
 //   clicking through a warning on every deploy trains you to click through the
 //   one that matters. The folders stay empty, --only still limits the upload to
-//   our five snippets, and git does not track empty folders, so nothing appears
+//   our snippets, and git does not track empty folders, so nothing appears
 //   in the repo. Safe to delete; the next deploy recreates them.
 //
 // Optional: to push from a full theme checkout instead, pull one outside this
@@ -45,6 +45,8 @@ const FILES = [
   'snippets/photo-upload-core.liquid',
   'snippets/photo-upload-replacement.liquid',
   'snippets/cart-quantity-control.liquid',
+  'snippets/photo-preview.liquid',
+  'snippets/cart-photo-preview.liquid',
 ];
 
 const argv = process.argv.slice(2);

@@ -8,7 +8,7 @@ luxmagnetco.myshopify.com.
 | Path | What it is |
 | --- | --- |
 | `custom-liquid/` | The blocks as pasted by hand into Custom Liquid sections. **Frozen** at the commit named in [custom-liquid/PORTING-LOG.md](custom-liquid/PORTING-LOG.md). |
-| `theme/snippets/` | The same functionality consolidated into five theme snippets. **Where changes are made.** |
+| `theme/snippets/` | The same functionality consolidated into theme snippets. **Where changes are made.** |
 | `tools/` | Local Liquid harness — render and test the snippets with no Shopify store. See [tools/README.md](tools/README.md). |
 
 The two were proven identical on 2026-11-17: `cd tools && npm run verify`
@@ -26,28 +26,30 @@ Custom Liquid section. Most go into *two* product templates, so every change has
 to be applied twice, and nothing warns you if you update one and forget the other.
 
 **Ready when you are — theme snippets.** `theme/snippets/` holds the same
-functionality consolidated into five files:
+functionality consolidated into these files:
 
 | Snippet | Holds | Goes on |
 | --- | --- | --- |
 | `photo-upload-styles` | Every CSS rule in the project | pulled in automatically |
 | `photo-upload-core` | All shared JS | pulled in automatically |
-| `photo-upload` | All four shapes + cart button control | both product templates |
+| `photo-preview` | The order preview renderer (magnet tiles), own CSS and JS | pulled in automatically |
+| `photo-upload` | All four shapes + cart button control + order previews | both product templates |
 | `photo-upload-replacement` | The replacement page | the replacement page |
 | `cart-quantity-control` | Quantity lock | cart template |
+| `cart-photo-preview` | Photo tiles under each magnet line | cart template |
 
 ### Installing them (browser only — no CLI needed)
 
 1. Online Store → Themes → **duplicate the theme first**
 2. On the duplicate: ⋯ → **Edit code**
-3. **Snippets** → "Add a new snippet" for each of the five. Name them without the
+3. **Snippets** → "Add a new snippet" for each one. Name them without the
    extension — type `photo-upload-styles`, not `photo-upload-styles.liquid`
 4. Wire up three call sites:
 
 | Where | Line |
 | --- | --- |
 | Both product templates (the existing Custom Liquid block) | `{% render 'photo-upload', product: product %}` |
-| Cart template, above the items | `{% render 'cart-quantity-control' %}` |
+| Cart template, above the items | `{% render 'cart-quantity-control' %}{% render 'cart-photo-preview' %}` |
 | Replacement page | see below |
 
 5. Preview the duplicate, then publish
@@ -164,11 +166,13 @@ snippets are live:**
 
 | Snippet | Current version |
 | --- | --- |
-| [photo-upload-styles.liquid](theme/snippets/photo-upload-styles.liquid) | 2026-12-15.1 |
-| [photo-upload-core.liquid](theme/snippets/photo-upload-core.liquid) | 2026-12-15.1 |
-| [photo-upload.liquid](theme/snippets/photo-upload.liquid) | 2026-12-15.1 |
+| [photo-upload-styles.liquid](theme/snippets/photo-upload-styles.liquid) | 2026-12-16.1 |
+| [photo-upload-core.liquid](theme/snippets/photo-upload-core.liquid) | 2026-12-16.1 |
+| [photo-preview.liquid](theme/snippets/photo-preview.liquid) | 2026-12-16.1 |
+| [photo-upload.liquid](theme/snippets/photo-upload.liquid) | 2026-12-16.1 |
 | [photo-upload-replacement.liquid](theme/snippets/photo-upload-replacement.liquid) | 2026-09-14.1 |
 | [cart-quantity-control.liquid](theme/snippets/cart-quantity-control.liquid) | 2026-11-18.1 |
+| [cart-photo-preview.liquid](theme/snippets/cart-photo-preview.liquid) | 2026-12-16.1 |
 | [social-consent.liquid](theme/snippets/social-consent.liquid) | 2026-11-30.3 |
 
 `social-consent` is standalone and newer than the port, so it has no
