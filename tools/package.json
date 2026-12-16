@@ -5,9 +5,9 @@
   "description": "Local Liquid rendering and layout checks for theme/snippets - no Shopify store required.",
   "scripts": {
     "dev": "node --watch serve.mjs",
-    "verify": "node verify-parity.mjs",
-    "drift": "node drift.mjs",
+    "verify": "node verify.mjs",
     "build": "node render.mjs --all --out ../dist",
+    "flatten": "node flatten.mjs",
     "check": "node check-layout.mjs",
     "check-tiers": "node check-tiers.mjs",
     "check-preview": "node check-preview.mjs",

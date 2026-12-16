@@ -1,32 +1,26 @@
 # magnet-file-upload
 
-Self-hosted Custom Liquid snippets for the photo-upload and replacement flow on
-luxmagnetco.myshopify.com.
+The photo-upload flow for luxmagnetco.myshopify.com: customers choose and crop
+photos on the product page, the crops upload to Cloudinary, and the order line
+carries the pack that the print dashboard reads. Built as Shopify theme
+snippets, tested locally, deployed with the Shopify CLI.
 
 ## Repository layout
 
 | Path | What it is |
 | --- | --- |
-| `custom-liquid/` | The blocks as pasted by hand into Custom Liquid sections. **Frozen** at the commit named in [custom-liquid/PORTING-LOG.md](custom-liquid/PORTING-LOG.md). |
-| `theme/snippets/` | The same functionality consolidated into theme snippets. **Where changes are made.** |
-| `tools/` | Local Liquid harness — render and test the snippets with no Shopify store. See [tools/README.md](tools/README.md). |
+| `theme/snippets/` | The storefront code. **The only place changes are made.** |
+| `admin/` | Hand copies of admin-side templates that Shopify has no API for. Edited here, pasted back into the admin. |
+| `tools/` | Local Liquid harness: render, test and deploy the snippets with no store involved. See [tools/README.md](tools/README.md). |
+| `docs/` | Guides that are not needed day to day, such as [generating paste-in Custom Liquid blocks](docs/paste-in-blocks.md). |
+| `CHANGELOG.md` | One entry per deploy to the live theme. |
 
-The two were proven identical on 2026-11-17: `cd tools && npm run verify`
-renders both and compares the markup, JS and CSS that reach the browser. From
-that point `custom-liquid/` is not edited. Changes go into `theme/snippets/`,
-and every commit that touches them adds an entry to
-[custom-liquid/PORTING-LOG.md](custom-liquid/PORTING-LOG.md) so the blocks can
-be brought back in step if they are ever needed again. `npm run verify` fails
-on drift with no entry; `npm run drift` prints the rendered diff to port.
+The companion print dashboard lives in a sibling repo, `../magnet-dashboard`.
+It reads each order line's `_session_id` and `_pack_number` and lists exactly
+that Cloudinary folder, so the properties and the folder layout below are a
+contract between the two repos.
 
-## Two ways to deploy
-
-**Today — Custom Liquid blocks.** Each file in `custom-liquid/` is pasted into a
-Custom Liquid section. Most go into *two* product templates, so every change has
-to be applied twice, and nothing warns you if you update one and forget the other.
-
-**Ready when you are — theme snippets.** `theme/snippets/` holds the same
-functionality consolidated into these files:
+## The snippets
 
 | Snippet | Holds | Goes on |
 | --- | --- | --- |
@@ -36,32 +30,45 @@ functionality consolidated into these files:
 | `photo-upload` | All four shapes + cart button control + order previews | both product templates |
 | `photo-upload-replacement` | The replacement page | the replacement page |
 | `cart-quantity-control` | Quantity lock | cart template |
-| `cart-photo-preview` | Photo tiles under each magnet line | cart template |
+| `cart-photo-preview` | Photo tiles and the Edit photos link under each magnet line | cart template |
+| `social-consent` | Optional "feature my order on social media" checkbox | the theme's `buy-buttons` snippet |
 
-### Installing them (browser only — no CLI needed)
+`photo-upload` and `photo-upload-replacement` pull in the styles, preview and
+core themselves, so there is no paste order to get wrong. Snippets are theme
+files, so the 50 KB ceiling on a Custom Liquid setting value does not apply.
 
-1. Online Store → Themes → **duplicate the theme first**
-2. On the duplicate: ⋯ → **Edit code**
-3. **Snippets** → "Add a new snippet" for each one. Name them without the
-   extension — type `photo-upload-styles`, not `photo-upload-styles.liquid`
-4. Wire up three call sites:
+### Call sites
 
 | Where | Line |
 | --- | --- |
-| Both product templates (the existing Custom Liquid block) | `{% render 'photo-upload', product: product %}` |
-| Cart template, above the items | `{% render 'cart-quantity-control' %}{% render 'cart-photo-preview' %}` |
-| Replacement page | see below |
+| Both product templates (a Custom Liquid block next to Add to Cart) | `{% render 'photo-upload', product: product %}` |
+| Cart template, above the items (a Custom Liquid block) | `{% render 'cart-quantity-control' %}{% render 'cart-photo-preview' %}` |
+| Replacement page | a section, see below |
+| `snippets/buy-buttons.liquid`, above `<div class="product-form__buttons">` | see below |
 
-5. Preview the duplicate, then publish
+> **`{% render %}` has an isolated scope.** Unlike the deprecated `{% include %}`
+> it does not inherit the parent's variables, so `product` must be passed in.
+> Omit it and nothing renders: no output, no error. `npm run verify` has a
+> regression test for exactly this.
 
-`photo-upload` and `photo-upload-replacement` pull in the styles and core
-themselves, so **paste order is no longer something you can get wrong.**
+The social consent lines in the theme's own `buy-buttons.liquid` (not kept in
+this repo) are:
+
+```liquid
+{%- if request.page_type == 'product' -%}
+  {%- render 'social-consent', section_id: section_id -%}
+{%- endif -%}
+```
+
+Re-add them if the theme is ever replaced or updated, or the checkbox
+disappears without any error. Ticking it puts `Social media consent: Yes` on
+the order; no line means no consent.
 
 ### The replacement page as a section
 
 Sections appear in the theme editor and can be added to templates by dragging;
-snippets cannot. For the replacement page that is the nicer fit. Edit code →
-**Sections** → "Add a new section" named `photo-upload-replacement`, containing:
+snippets cannot. Edit code → **Sections** → "Add a new section" named
+`photo-upload-replacement`, containing:
 
 ```liquid
 {% render 'photo-upload-replacement' %}
@@ -74,23 +81,31 @@ snippets cannot. For the replacement page that is the nicer fit. Edit code →
 {% endschema %}
 ```
 
-The `presets` array is what makes it appear under **Add section**. Then in the
-theme editor, open the page, use **Create template** so it is not added site-wide,
-and add the section. It will look sparse in the editor because it needs
-`?session=…&product=…&variant=…` to render slots — that is expected, and a
-`designMode` guard stops it redirecting you out of the editor.
+The `presets` array is what makes it appear under **Add section**. In the
+theme editor, open the page, use **Create template** so it is not added
+site-wide, and add the section. It looks sparse in the editor because it needs
+`?session=…&product=…&variant=…` to render slots; a `designMode` guard stops
+it redirecting you out of the editor.
 
-The product page cannot be a section: it has to sit inline next to Add to Cart,
-which is what the Custom Liquid block in step 4 is doing.
+## Installing on a theme
 
-> **`{% render %}` has an isolated scope.** Unlike the deprecated `{% include %}`
-> it does not inherit the parent's variables, so `product` must be passed in.
-> Omit it and nothing renders — no output, no error. `npm run verify` has a
-> regression test for exactly this.
+Browser only, no CLI needed:
 
-Once on snippets the 50 KB ceiling stops applying — it is a limit on the Custom
-Liquid *setting value*, not on theme files — which is what made merging the CSS
-into one sheet possible at all.
+1. Online Store → Themes → **duplicate the theme first**
+2. On the duplicate: ⋯ → **Edit code**
+3. **Snippets** → "Add a new snippet" for each file in `theme/snippets/`. Name
+   them without the extension: `photo-upload-styles`, not
+   `photo-upload-styles.liquid`
+4. Add the call sites above
+5. Preview the duplicate, then publish
+
+Or push from this machine with the CLI: `cd tools && npm run deploy`, which
+uploads only the listed snippets. Details, flags and the reasons for them are
+in [tools/README.md](tools/README.md#deploying-with-the-shopify-cli).
+
+Snippets added through Edit code do not survive a theme version update; the
+call sites in Custom Liquid blocks do. If that matters, see
+[docs/paste-in-blocks.md](docs/paste-in-blocks.md) for the fully pasted form.
 
 ## Local testing
 
@@ -98,71 +113,46 @@ into one sheet possible at all.
     npm install
     npm run dev        # http://127.0.0.1:8080
 
-Renders `theme/snippets` on every request, so editing a snippet and refreshing is
-the whole loop — nothing is uploaded to Shopify. `npm run verify` proves the
-snippets still produce what `custom-liquid/` produces; `npm run check` drives the upload flow across 10
-viewports in headless Chromium. Details in [tools/README.md](tools/README.md). The browser checks need a one-off
-`npm run setup-libs` on Linux, which needs no root.
+Renders `theme/snippets` on every request, so editing a snippet and refreshing
+is the whole loop; nothing is uploaded to Shopify.
 
-`custom-liquid/test.html` still tests the pasted blocks, but it carries a
-hand-maintained copy of the shared CSS that has to be updated alongside
-`photo-upload-styles.html`. The `tools/` harness has no such copy.
-
-## Deployed-snippet versions
-
-When updating a Custom Liquid section in Shopify, compare the `Version:` line at
-the top of the pasted block against the version listed here. If they match, the
-section is up to date.
-
-> **Keep this table in sync.** Whenever you bump a snippet's `Version:` line (and,
-> for `photo-upload-core.html`, its `console.log` version), update the matching
-> row below in the same commit. The table is the source of truth for what's
-> deployed, so a stale row means a snippet silently goes un-redeployed.
-
-| File | Current version |
+| Command | Checks |
 | --- | --- |
-| [cart-button-control.html](custom-liquid/cart-button-control.html) | 2026-08-13.1 |
-| [cart-quantity-control.html](custom-liquid/cart-quantity-control.html) | 2026-08-13.1 |
-| [photo-upload-styles.html](custom-liquid/photo-upload-styles.html) | 2026-09-16.1 |
-| [photo-upload-core.html](custom-liquid/photo-upload-core.html) | 2026-09-11.1 |
-| [photo-upload-square.html](custom-liquid/photo-upload-square.html) | 2026-08-13.1 |
-| [photo-upload-rectangle.html](custom-liquid/photo-upload-rectangle.html) | 2026-08-13.1 |
-| [photo-upload-bulk-square.html](custom-liquid/photo-upload-bulk-square.html) | 2026-08-13.1 |
-| [photo-upload-bulk-rectangle.html](custom-liquid/photo-upload-bulk-rectangle.html) | 2026-08-13.1 |
-| [photo-upload-replacement.html](custom-liquid/photo-upload-replacement.html) | 2026-09-11.2 |
+| `npm run verify` | Liquid behaviour: scope isolation, variant selection, every snippet renders. No browser. |
+| `npm run check` | The upload flow across 10 viewports in headless Chromium: overflow, touch targets, crop container, scroll lock. |
+| `npm run check-tiers` | Bulk tiers and the cart quantity lock put the right numbers on the line item. |
+| `npm run check-preview` | Order previews in the modal, beside Add to Cart and on the cart, including the edit-from-cart round trip. |
+
+The browser checks need a one-off `npm run setup-libs` on Linux, which needs no
+root. Details in [tools/README.md](tools/README.md).
 
 ## Before deploying
 
-Two fixes from 2026-09-11 are verified only in Blink (headless Chromium and
-Edge). On iOS every browser is WebKit, and DevTools device emulation changes
-viewport, DPR, UA string, touch events and `(hover: none)` but never the
-rendering engine, and cannot simulate a collapsing URL bar — so neither can be
-checked from a desktop browser. **Test these on a physical iPhone once the
-snippets are live:**
+Two behaviours are verified only in Blink (headless Chromium and Edge). On iOS
+every browser is WebKit, and desktop device emulation never changes the
+rendering engine or simulates a collapsing URL bar. **Test these on a physical
+iPhone after a deploy that touches the modal:**
 
-1. **Scroll lock.** The page behind the modal must not move, and closing the
-   modal must put the page back where it was. Open a product page and scroll
-   down just a little, so the product title is off the top of the screen but
-   the Select photos button (next to Add to Cart) is still visible. Tap it,
-   add a few photos so the modal can scroll, then swipe up and down inside
-   it, including a hard swipe at the very top and the very bottom: the product
+1. **Scroll lock.** Open a product page and scroll down a little, so the
+   product title is just off the top but the Select photos button is still
+   visible. Tap it, add a few photos so the modal can scroll, then swipe up
+   and down inside it, including hard swipes at the very top and bottom: the
    page behind must not move. Close the modal. **The page should be exactly
-   where it was, with the title still just off the top.** If it has jumped to
-   the very top, or will not scroll at all, that is the failure. This is the
-   likeliest one: on iOS the modal freezes the page by pinning `<body>` with
-   `position: fixed`, which throws away the scroll position, and the code
-   puts it back on close. Also open the cart drawer, close it, then open the
+   where it was.** If it has jumped to the top, or will not scroll at all,
+   that is the failure. Also open the cart drawer, close it, then open the
    photo modal and repeat, in case both apply a lock.
 2. **`100dvh`.** Scroll slightly so Safari's URL bar collapses, then open the
-   modal and scroll to the footer. The Upload button must be reachable, not
+   modal and scroll to the footer. The primary button must be reachable, not
    pinned under the bottom toolbar. A small shift as the toolbar collapses is
    expected; content permanently hidden behind it is not.
-3. **Replacement page undo.** Needs a real order — open a replacement URL on a
-   phone and check the Undo pill is comfortably tappable and doesn't collide with
-   the Keep/Replaced badge in the opposite corner.
+3. **Replacement page undo.** Needs a real order. Open a replacement URL on a
+   phone and check the Undo pill is comfortably tappable and does not collide
+   with the Keep/Replaced badge in the opposite corner.
 
+## Live versions
 
-### theme/snippets versions
+Each snippet carries a `Version:` line in its header. This table says what is
+on the live theme; update the row in the same commit as the bump.
 
 | Snippet | Current version |
 | --- | --- |
@@ -175,28 +165,12 @@ snippets are live:**
 | [cart-photo-preview.liquid](theme/snippets/cart-photo-preview.liquid) | 2026-12-17.1 |
 | [social-consent.liquid](theme/snippets/social-consent.liquid) | 2026-11-30.3 |
 
-`social-consent` is standalone and newer than the port, so it has no
-`custom-liquid/` counterpart. Its [PORTING-LOG](custom-liquid/PORTING-LOG.md)
-entry records how it was deployed and how to rebuild it as a block. It is the optional
-"feature my magnets on social media" checkbox above Add to Cart; ticking it
-puts `Social media consent: Yes` on the order. It is live on the theme, called
-from the theme's own `snippets/buy-buttons.liquid` (not kept here), directly
-above `<div class="product-form__buttons">`:
+To see what changed between versions, use `git log <file>` on any snippet.
+Deploys are recorded in [CHANGELOG.md](CHANGELOG.md).
 
-```liquid
-{%- if request.page_type == 'product' -%}
-  {%- render 'social-consent', section_id: section_id -%}
-{%- endif -%}
-```
+## Admin-side pieces
 
-Re-add those lines if the theme is ever replaced or updated, or the checkbox
-disappears without any error.
-
-To see what changed between versions, use `git log <file>` on any individual
-snippet.
-
-Test pages are not deployed and have no version tracking:
-- [test.html](custom-liquid/test.html) — multi-variant test harness for the upload flow.
-- [test-replacement.html](custom-liquid/test-replacement.html) — loader page for testing the
-  replacement flow against the live partials (needs a local HTTP server because
-  it uses `fetch`).
+Shopify has no API for notification templates, so
+[admin/order-confirmation-email.liquid](admin/order-confirmation-email.liquid)
+is a hand copy of Settings → Notifications → Order confirmation. Edit it here,
+then paste the whole file over the admin editor's code box.

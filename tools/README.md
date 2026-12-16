@@ -3,7 +3,7 @@
 Renders `theme/snippets/*.liquid` on your machine so the snippets can be changed
 and checked without a Shopify store. Liquid is rendered by
 [liquidjs](https://liquidjs.com), which implements Shopify's `{% render %}`
-semantics including its isolated scope — `verify-parity.mjs` asserts that rather
+semantics including its isolated scope — `verify.mjs` asserts that rather
 than assuming it.
 
 ## Setup
@@ -16,58 +16,30 @@ than assuming it.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Dev server on <http://127.0.0.1:8080>. Edit anything, refresh; the harness files restart it themselves. |
-| `npm run verify` | Proves the snippets behave, and reports drift from `custom-liquid/`. Fast, no browser. |
-| `npm run drift` | Unified diff of what the snippets render versus the frozen `custom-liquid/` blocks. |
+| `npm run verify` | Proves the snippets render and select the right variant. Fast, no browser. |
 | `npm run check` | Drives the real upload flow across 10 viewports in headless Chromium. |
 | `npm run check-tiers` | Bulk tiers and the cart lock: the right numbers reach the line item. Headless Chromium. |
 | `npm run check-preview` | Order previews in the modal, beside Add to Cart and on the cart page. Headless Chromium; the cart cases fetch a real session's photos from Cloudinary. Screenshots in `.preview-shots/`. |
 | `npm run build` | Writes static HTML to `../dist/`. |
+| `npm run flatten` | Writes paste-in Custom Liquid blocks to `../dist/blocks/` and reports their sizes. See [docs/paste-in-blocks.md](../docs/paste-in-blocks.md). |
 | `npm run setup-libs` | One-off, Linux only: fetches Chromium's shared libraries without root. |
 | `npm run deploy` | Pushes the snippets listed in `deploy.mjs` to a Shopify theme. |
 
 `npm run dev` re-renders on every request, so there is no build step and no
-second copy of the markup to keep in step — which is what `custom-liquid/test.html`
-became. The page wraps the snippets in the store theme's type (Cardo from Google
+second copy of the markup to keep in step. The page wraps the snippets in the store theme's type (Cardo from Google
 Fonts, Dawn's 15px body size, tracking and line-height), so what you see is close
 to the storefront; the yellow harness bar stays in the system font on purpose.
 
 ## What `npm run verify` covers
 
-- `{% render %}` does **not** inherit the parent scope, and passed variables do.
-- Each variant's metafield guard selects exactly one snippet.
-- Forgetting `product:` renders nothing rather than erroring — the trap that
-  makes this refactor fail silently, asserted so it stays documented.
-- For each target (four shapes, cart, replacement) whether the snippets still
-  render the same markup and JS as the `custom-liquid/` blocks, and whether any
-  of the blocks' CSS rules has gone. Reported as `SAME` or `DRIFT`, not as a
-  failure: `custom-liquid/` is frozen at the parity commit, so drift is what
-  happens when the snippets move on.
-- That any drift has at least one entry in
-  [custom-liquid/PORTING-LOG.md](../custom-liquid/PORTING-LOG.md). This one
-  **fails**, so a snippet change without a log entry is caught on the first run.
-
-The snippets are consolidated, so they are no longer copies of the files in
-`custom-liquid/`. The comparison is therefore on rendered output, normalising
-whitespace, HTML comments, version stamps, JS quote style and trailing commas —
-each documented in the file with the reason it is safe to ignore.
-
-Run it before committing a snippet change.
-
-## `npm run drift`
-
-Renders every target from both `theme/snippets` and `custom-liquid`, puts the
-two into one canonical layout (one tag or statement per line, the same
-intentional differences ignored as above) and prints a unified diff per target
-using `git diff --no-index`. This is the change to carry into the pasted blocks
-if they ever need to catch up; the porting log says which snippet maps to which
-block.
-
-    npm run drift                            # all targets, to the terminal
-    npm run drift -- square cart             # just these
-    npm run drift -- --out ../dist/drift.diff
-
-Rendered output carries the fixture product ids (`square-test`, `bulk-sq-test`
-and so on) where a block has `{{ product.id }}`.
+- That liquidjs really isolates `{% render %}` scope, so the harness is not
+  more forgiving than Shopify.
+- That each of the four fixture products initialises the uploader as its own
+  variant and no other.
+- That rendering `photo-upload` without a `product` argument produces no
+  uploader. This is the trap `{% render %}` sets: the snippet renders nothing
+  and raises no error.
+- That every snippet renders on its own without a Liquid error.
 
 ## `npm run check`
 

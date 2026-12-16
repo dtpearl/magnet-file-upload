@@ -13,9 +13,12 @@ import { VARIANTS, productFor, CART } from './fixtures.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SNIPPETS = path.join(HERE, '..', 'theme', 'snippets');
+// Stand-ins for theme snippets ours render but this repo does not hold
+// (Dawn's icon-info). Looked up only after the real snippets.
+export const THEME_STUBS = path.join(HERE, 'theme-stubs');
 
 export const engine = new Liquid({
-  root: SNIPPETS,
+  root: [SNIPPETS, THEME_STUBS],
   extname: '.liquid',
   // Shopify errors loudly on a missing snippet rather than rendering a blank,
   // so surface it here too instead of silently producing an empty page.
