@@ -53,7 +53,7 @@ ok('pack: caption counts the photos', pack.includes('Your 6 photos') && !pack.in
 ok('pack: six thumbnails in order', [1, 2, 3, 4, 5, 6].every(i =>
   pack.includes(`/shopify_uploads/${PHOTO_SESSION}/pack-01/0${i}.jpg`)) && !pack.includes('/07.jpg'));
 ok('pack: thumbnails fall back when a photo is gone', pack.includes('d_placeholder'));
-ok('pack: change link goes to the replacement page', pack.includes(`href="${replacement.replace(/&/g, '&amp;')}"`));
+ok('pack: thumbnails only', !pack.includes('<a '));
 
 const bulk = await render({ properties: {
   _session_id: PHOTO_SESSION, _pack_number: '12', _photo_count: '1', _magnets_per_unit: '60', _replacement_url: replacement } });
@@ -61,7 +61,7 @@ ok('bulk: caption names the magnet count', bulk.includes('Your photo, on 60 magn
 ok('bulk: one thumbnail from a two-digit pack', bulk.includes('/pack-12/01.jpg') && !bulk.includes('/02.jpg'));
 
 const noLink = await render({ properties: { _session_id: PHOTO_SESSION, _pack_number: '1', _photo_count: '9' } });
-ok('no replacement url: thumbnails without the change link', noLink.includes('/09.jpg') && !noLink.includes('Change a photo'));
+ok('no replacement url: same nine thumbnails', noLink.includes('/09.jpg') && !noLink.includes('<a '));
 
 ok('plain product: renders nothing', (await render({ properties: {} })) === '');
 ok('no properties at all: renders nothing', (await render({})) === '');

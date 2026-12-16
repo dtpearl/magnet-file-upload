@@ -519,16 +519,14 @@
             {% endif %}
 
           {% comment %}
-            luxmagnetco: the photos on this pack, as they will print, with a
-            link to the replacement page for changing one. Reads the hidden
-            line item properties the uploader writes. Kept in the
+            luxmagnetco: the photos on this pack, as they will print. Reads
+            the hidden line item properties the uploader writes. Kept in the
             magnet-file-upload repo under notifications/; edit there.
           {% endcomment %}
           {% assign lm_session = line.properties["_session_id"] %}
           {% assign lm_pack = line.properties["_pack_number"] | plus: 0 %}
           {% assign lm_count = line.properties["_photo_count"] | plus: 0 %}
           {% assign lm_per_unit = line.properties["_magnets_per_unit"] | plus: 0 %}
-          {% assign lm_edit_url = line.properties["_replacement_url"] %}
           {% if lm_session != blank and lm_pack > 0 and lm_count > 0 %}
             {% if lm_pack < 10 %}{% assign lm_pack_padded = "0" | append: lm_pack %}{% else %}{% assign lm_pack_padded = lm_pack | append: "" %}{% endif %}
             <div style="margin: 10px 0 4px;">
@@ -541,11 +539,6 @@
                   <img src="https://res.cloudinary.com/djzc7ih0g/image/upload/c_fit,w_144,h_144,q_auto,d_placeholder/shopify_uploads/{{ lm_session }}/pack-{{ lm_pack_padded }}/{{ lm_n }}.jpg" height="72" alt="Photo {{ lm_i }}" style="height: 72px; width: auto; max-width: 110px; border-radius: 4px; margin: 0 6px 6px 0; vertical-align: top; border: 1px solid #e5e5e5;">
                 {% endfor %}
               </div>
-              {% if lm_edit_url != blank %}
-                <p style="margin: 4px 0 0; font-size: 13px; line-height: 1.4;">
-                  Spotted a mistake? <a href="{{ lm_edit_url | escape }}" style="text-decoration: underline;">Change a photo</a> before we print.
-                </p>
-              {% endif %}
             </div>
           {% endif %}
 
@@ -1258,16 +1251,14 @@
             {% endif %}
 
           {% comment %}
-            luxmagnetco: the photos on this pack, as they will print, with a
-            link to the replacement page for changing one. Reads the hidden
-            line item properties the uploader writes. Kept in the
+            luxmagnetco: the photos on this pack, as they will print. Reads
+            the hidden line item properties the uploader writes. Kept in the
             magnet-file-upload repo under notifications/; edit there.
           {% endcomment %}
           {% assign lm_session = line.properties["_session_id"] %}
           {% assign lm_pack = line.properties["_pack_number"] | plus: 0 %}
           {% assign lm_count = line.properties["_photo_count"] | plus: 0 %}
           {% assign lm_per_unit = line.properties["_magnets_per_unit"] | plus: 0 %}
-          {% assign lm_edit_url = line.properties["_replacement_url"] %}
           {% if lm_session != blank and lm_pack > 0 and lm_count > 0 %}
             {% if lm_pack < 10 %}{% assign lm_pack_padded = "0" | append: lm_pack %}{% else %}{% assign lm_pack_padded = lm_pack | append: "" %}{% endif %}
             <div style="margin: 10px 0 4px;">
@@ -1280,11 +1271,6 @@
                   <img src="https://res.cloudinary.com/djzc7ih0g/image/upload/c_fit,w_144,h_144,q_auto,d_placeholder/shopify_uploads/{{ lm_session }}/pack-{{ lm_pack_padded }}/{{ lm_n }}.jpg" height="72" alt="Photo {{ lm_i }}" style="height: 72px; width: auto; max-width: 110px; border-radius: 4px; margin: 0 6px 6px 0; vertical-align: top; border: 1px solid #e5e5e5;">
                 {% endfor %}
               </div>
-              {% if lm_edit_url != blank %}
-                <p style="margin: 4px 0 0; font-size: 13px; line-height: 1.4;">
-                  Spotted a mistake? <a href="{{ lm_edit_url | escape }}" style="text-decoration: underline;">Change a photo</a> before we print.
-                </p>
-              {% endif %}
             </div>
           {% endif %}
 
@@ -2636,16 +2622,14 @@
             {% endif %}
 
           {% comment %}
-            luxmagnetco: the photos on this pack, as they will print, with a
-            link to the replacement page for changing one. Reads the hidden
-            line item properties the uploader writes. Kept in the
+            luxmagnetco: the photos on this pack, as they will print. Reads
+            the hidden line item properties the uploader writes. Kept in the
             magnet-file-upload repo under notifications/; edit there.
           {% endcomment %}
           {% assign lm_session = line.properties["_session_id"] %}
           {% assign lm_pack = line.properties["_pack_number"] | plus: 0 %}
           {% assign lm_count = line.properties["_photo_count"] | plus: 0 %}
           {% assign lm_per_unit = line.properties["_magnets_per_unit"] | plus: 0 %}
-          {% assign lm_edit_url = line.properties["_replacement_url"] %}
           {% if lm_session != blank and lm_pack > 0 and lm_count > 0 %}
             {% if lm_pack < 10 %}{% assign lm_pack_padded = "0" | append: lm_pack %}{% else %}{% assign lm_pack_padded = lm_pack | append: "" %}{% endif %}
             <div style="margin: 10px 0 4px;">
@@ -2658,11 +2642,6 @@
                   <img src="https://res.cloudinary.com/djzc7ih0g/image/upload/c_fit,w_144,h_144,q_auto,d_placeholder/shopify_uploads/{{ lm_session }}/pack-{{ lm_pack_padded }}/{{ lm_n }}.jpg" height="72" alt="Photo {{ lm_i }}" style="height: 72px; width: auto; max-width: 110px; border-radius: 4px; margin: 0 6px 6px 0; vertical-align: top; border: 1px solid #e5e5e5;">
                 {% endfor %}
               </div>
-              {% if lm_edit_url != blank %}
-                <p style="margin: 4px 0 0; font-size: 13px; line-height: 1.4;">
-                  Spotted a mistake? <a href="{{ lm_edit_url | escape }}" style="text-decoration: underline;">Change a photo</a> before we print.
-                </p>
-              {% endif %}
             </div>
           {% endif %}
 

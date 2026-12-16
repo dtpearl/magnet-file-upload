@@ -29,9 +29,6 @@ For a line that carries the uploader's hidden properties it shows:
 - One thumbnail per photo from Cloudinary, in pack order, scaled to fit a
   72px row. The URL is the print file itself with a display transformation,
   so what the customer sees is the crop that will print.
-- "Spotted a mistake? Change a photo before we print.", linking to the
-  line's `_replacement_url`: the existing replacement page, which already
-  carries the session, product and variant it needs.
 
 A line without those properties renders nothing extra.
 

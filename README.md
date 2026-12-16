@@ -176,3 +176,13 @@ Shopify has no API for notification templates, so
 is a hand copy of Settings → Notifications → Order confirmation, with a photo
 block on each magnet line. Edit it here, then paste the whole file over the
 admin editor's code box. See [notifications/README.md](notifications/README.md).
+
+## The replacement page
+
+Customers edit their photos before checkout, in the modal and with Edit
+photos from the cart. The replacement page is ours to hand out: its URL is
+written to the hidden `_replacement_url` line property and shown in the print
+dashboard, and we send it to a customer when we spot a problem with their
+photos. The dashboard (`../magnet-dashboard`) records every full export and
+flags an order whose photos changed after it, so a replacement that arrives
+after a print file was made is caught.
