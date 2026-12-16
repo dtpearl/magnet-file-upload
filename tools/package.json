@@ -11,6 +11,7 @@
     "check": "node check-layout.mjs",
     "check-tiers": "node check-tiers.mjs",
     "check-preview": "node check-preview.mjs",
+    "check-email": "node check-email.mjs",
     "setup-libs": "node setup-chromium-libs.mjs",
     "deploy": "node deploy.mjs"
   },

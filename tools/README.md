@@ -20,6 +20,7 @@ than assuming it.
 | `npm run check` | Drives the real upload flow across 10 viewports in headless Chromium. |
 | `npm run check-tiers` | Bulk tiers and the cart lock: the right numbers reach the line item. Headless Chromium. |
 | `npm run check-preview` | Order previews in the modal, beside Add to Cart and on the cart page. Headless Chromium; the cart cases fetch a real session's photos from Cloudinary. Screenshots in `.preview-shots/`. |
+| `npm run check-email` | The photo block in the order confirmation email: three identical copies, renders for pack and bulk lines, nothing for others. No browser. |
 | `npm run build` | Writes static HTML to `../dist/`. |
 | `npm run flatten` | Writes paste-in Custom Liquid blocks to `../dist/blocks/` and reports their sizes. See [docs/paste-in-blocks.md](../docs/paste-in-blocks.md). |
 | `npm run setup-libs` | One-off, Linux only: fetches Chromium's shared libraries without root. |

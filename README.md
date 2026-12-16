@@ -10,7 +10,7 @@ snippets, tested locally, deployed with the Shopify CLI.
 | Path | What it is |
 | --- | --- |
 | `theme/snippets/` | The storefront code. **The only place changes are made.** |
-| `admin/` | Hand copies of admin-side templates that Shopify has no API for. Edited here, pasted back into the admin. |
+| `notifications/` | Hand copies of admin-side templates that Shopify has no API for. Edited here, pasted back into the admin. |
 | `tools/` | Local Liquid harness: render, test and deploy the snippets with no store involved. See [tools/README.md](tools/README.md). |
 | `docs/` | Guides that are not needed day to day, such as [generating paste-in Custom Liquid blocks](docs/paste-in-blocks.md). |
 | `CHANGELOG.md` | One entry per deploy to the live theme. |
@@ -122,6 +122,7 @@ is the whole loop; nothing is uploaded to Shopify.
 | `npm run check` | The upload flow across 10 viewports in headless Chromium: overflow, touch targets, crop container, scroll lock. |
 | `npm run check-tiers` | Bulk tiers and the cart quantity lock put the right numbers on the line item. |
 | `npm run check-preview` | Order previews in the modal, beside Add to Cart and on the cart, including the edit-from-cart round trip. |
+| `npm run check-email` | The photo block in the order confirmation email renders for magnet lines and nothing else. No browser. |
 
 The browser checks need a one-off `npm run setup-libs` on Linux, which needs no
 root. Details in [tools/README.md](tools/README.md).
@@ -171,6 +172,7 @@ Deploys are recorded in [CHANGELOG.md](CHANGELOG.md).
 ## Admin-side pieces
 
 Shopify has no API for notification templates, so
-[admin/order-confirmation-email.liquid](admin/order-confirmation-email.liquid)
-is a hand copy of Settings → Notifications → Order confirmation. Edit it here,
-then paste the whole file over the admin editor's code box.
+[notifications/order-confirmation-email.liquid](notifications/order-confirmation-email.liquid)
+is a hand copy of Settings → Notifications → Order confirmation, with a photo
+block on each magnet line. Edit it here, then paste the whole file over the
+admin editor's code box. See [notifications/README.md](notifications/README.md).
