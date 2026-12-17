@@ -16,6 +16,12 @@ Commit 2133a56.
   Outline button setting on Scheme 1, which was changed to #121212 in the
   theme editor the same day.
 - Pushed: `photo-upload-styles` (2026-12-17.4), checksum verified.
+- Also pushed, later the same day: the theme's own `assets/base-custom-style.css`
+  with one rule appended, a #e3d9ce fill (Scheme 3 background) on
+  `#cart-notification-button`, so the outline button reads as a button
+  without a border. The stylesheet's hover rule still wins (black fill,
+  white text). Pulled, edited and pushed with the CLI; checksum verified;
+  no copy kept in the repo.
 - Not pushed: every other snippet, unchanged.
 
 ## 2026-12-15  Order previews, cart editing, phase refactor, copy pass
