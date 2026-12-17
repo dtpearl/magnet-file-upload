@@ -5,6 +5,19 @@ id 135466418259), newest first. Commit subjects are the detail; `git log` has
 the rest. Snippet `Version:` lines and the table in the README say what is
 live right now.
 
+## 2026-12-17  View cart button visible in the cart notification
+
+Commit 2133a56.
+
+- What shipped: the styles snippet set white text on every element with
+  the theme's `button` class, which hid the View cart label (an outline
+  button with a white fill) on product pages. The rule now applies to the
+  Select photos button only. The label colour comes from the theme's
+  Outline button setting on Scheme 1, which was changed to #121212 in the
+  theme editor the same day.
+- Pushed: `photo-upload-styles` (2026-12-17.4), checksum verified.
+- Not pushed: every other snippet, unchanged.
+
 ## 2026-12-15  Order previews, cart editing, phase refactor, copy pass
 
 Commits 4bf1aac, b5a7791, 370406a, bb7eb66 (see each for scope).
