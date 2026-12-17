@@ -45,7 +45,8 @@ console.log('\nforgetting to pass product');
 // --- 4. every snippet renders on its own -------------------------------------
 console.log('\nstandalone renders');
 for (const name of ['photo-upload-styles', 'photo-upload-core', 'photo-preview',
-  'photo-upload-replacement', 'cart-quantity-control', 'cart-photo-preview', 'social-consent']) {
+  'photo-upload-replacement', 'cart-quantity-control', 'cart-photo-preview', 'social-consent',
+  'cart-count-refresh']) {
   const out = await engine.renderFile(name, { product: productFor('square'), section_id: 'test' })
     .catch(e => `ERR:${e.message}`);
   ok(`${name} renders`, !out.startsWith('ERR:') && out.trim().length > 0, out.startsWith('ERR:') ? out : '');

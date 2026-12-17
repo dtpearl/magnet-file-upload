@@ -22,6 +22,12 @@ Commit 2133a56.
   without a border. The stylesheet's hover rule still wins (black fill,
   white text). Pulled, edited and pushed with the CLI; checksum verified;
   no copy kept in the repo.
+- Also pushed, later again: new snippet `cart-count-refresh` (2026-12-17.1)
+  and `layout/theme.liquid` with one render line added after the footer
+  sections. On a Back/Forward arrival the snippet fetches the header's
+  cart-icon-bubble section and swaps it in, so the count matches the cart
+  instead of the browser's saved copy of the page. Both checksums verified;
+  the layout is not kept in the repo.
 - Not pushed: every other snippet, unchanged.
 
 ## 2026-12-15  Order previews, cart editing, phase refactor, copy pass

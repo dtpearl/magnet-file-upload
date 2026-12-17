@@ -1,0 +1,28 @@
+{% comment %}
+  Cart Count Refresh
+  Version: 2026-12-17.1
+  Every page: when the customer arrives by the browser's Back or Forward
+  button, the page comes from the browser's own copy, so the cart count in
+  the header is whatever it was when that copy was made. This asks Shopify
+  for the current header icon and swaps it in, the same way the theme's own
+  add-to-cart code does. On every other arrival it does nothing.
+
+  Call site: layout/theme.liquid, after the footer sections.
+  Usage: {% render 'cart-count-refresh' %}
+{% endcomment %}
+<script>
+  window.addEventListener('pageshow', (event) => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (!event.persisted && (!nav || nav.type !== 'back_forward')) return;
+    fetch('{{ routes.root_url }}?sections=cart-icon-bubble')
+      .then((response) => response.json())
+      .then((sections) => {
+        const icon = document.getElementById('cart-icon-bubble');
+        const html = sections && sections['cart-icon-bubble'];
+        if (!icon || !html) return;
+        const section = new DOMParser().parseFromString(html, 'text/html').querySelector('.shopify-section');
+        if (section) icon.innerHTML = section.innerHTML;
+      })
+      .catch(() => {});
+  });
+</script>

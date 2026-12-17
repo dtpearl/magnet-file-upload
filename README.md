@@ -32,6 +32,7 @@ contract between the two repos.
 | `cart-quantity-control` | Quantity lock | cart template |
 | `cart-photo-preview` | Photo tiles and the Edit photos link under each magnet line | cart template |
 | `social-consent` | Optional "feature my order on social media" checkbox | the theme's `buy-buttons` snippet |
+| `cart-count-refresh` | Header cart count corrected after Back/Forward | the theme layout |
 
 `photo-upload` and `photo-upload-replacement` pull in the styles, preview and
 core themselves, so there is no paste order to get wrong. Snippets are theme
@@ -165,6 +166,7 @@ on the live theme; update the row in the same commit as the bump.
 | [cart-quantity-control.liquid](theme/snippets/cart-quantity-control.liquid) | 2026-11-18.1 |
 | [cart-photo-preview.liquid](theme/snippets/cart-photo-preview.liquid) | 2026-12-17.1 |
 | [social-consent.liquid](theme/snippets/social-consent.liquid) | 2026-11-30.3 |
+| [cart-count-refresh.liquid](theme/snippets/cart-count-refresh.liquid) | 2026-12-17.1 |
 
 To see what changed between versions, use `git log <file>` on any snippet.
 Deploys are recorded in [CHANGELOG.md](CHANGELOG.md).
