@@ -157,7 +157,7 @@ on the live theme; update the row in the same commit as the bump.
 
 | Snippet | Current version |
 | --- | --- |
-| [photo-upload-styles.liquid](theme/snippets/photo-upload-styles.liquid) | 2026-12-17.3 |
+| [photo-upload-styles.liquid](theme/snippets/photo-upload-styles.liquid) | 2026-12-17.4 |
 | [photo-upload-core.liquid](theme/snippets/photo-upload-core.liquid) | 2026-12-17.3 |
 | [photo-preview.liquid](theme/snippets/photo-preview.liquid) | 2026-12-17.1 |
 | [photo-upload.liquid](theme/snippets/photo-upload.liquid) | 2026-12-17.3 |
